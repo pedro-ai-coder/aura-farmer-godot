@@ -43,6 +43,10 @@ func verify() -> void:
         check(game.mode == "maps" and game.map_select.start.disabled, "Hero selection requires an explicit map choice")
         game.map_select.choices[game.SoloMaps.RUIN_ALLEY].pressed.emit()
         game.map_select.start.pressed.emit()
+        var entrance_running: bool = game.mode == "entrance" and is_instance_valid(game.hero_entrance) and game.hero_entrance.running
+        check(entrance_running, "Map confirmation starts the Hero Entrance")
+        if entrance_running:
+            game.hero_entrance.skip.pressed.emit()
         check(game.mode == "playing" and game.hero["id"] == "alpha","START begins selected Alpha with real gameplay")
     game.queue_free()
     if failures.is_empty(): print("PASS: Six viewport home, selection, current signatures, focus and real start"); quit()

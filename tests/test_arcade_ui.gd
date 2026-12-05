@@ -19,6 +19,10 @@ func _verify() -> void:
     _expect(game.mode == "maps" and game.map_select.start.disabled, "Hero selection requires an explicit map choice")
     game.map_select.choices[game.SoloMaps.RUIN_ALLEY].pressed.emit()
     game.map_select.start.pressed.emit()
+    var entrance_running: bool = game.mode == "entrance" and is_instance_valid(game.hero_entrance) and game.hero_entrance.running
+    _expect(entrance_running, "Map confirmation starts the Hero Entrance")
+    if entrance_running:
+        game.hero_entrance.skip.pressed.emit()
     _expect(game.mode == "playing" and game.hero["id"] == "cool-kid","Explicit Play starts the selected hero")
     game._return_to_menu()
     ui.options_button.emit_signal("pressed")
