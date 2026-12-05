@@ -79,6 +79,13 @@ func verify() -> void:
                 await press_enter(game.presentation.home.start_button)
                 await press_enter(map_choice)
                 await press_enter(game.map_select.start)
+            var entrance_running: bool = game.mode == "entrance" and is_instance_valid(game.hero_entrance) and game.hero_entrance.running
+            expect(entrance_running, "Map confirmation starts the Hero Entrance")
+            if entrance_running:
+                if extent.x < 1000:
+                    await tap(game.hero_entrance.skip)
+                else:
+                    await press_enter(game.hero_entrance.skip)
             expect(game.mode=="playing" and game.hero["id"]==id,"Real female run starts with canonical ID")
             if game.mode!="playing":
                 push_error("Female start failed at %s; mode=%s; window transform=%s" % [extent,game.mode,root.get_final_transform()])

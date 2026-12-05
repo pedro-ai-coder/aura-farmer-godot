@@ -46,6 +46,12 @@ func capture(filename: String) -> void:
     await RenderingServer.frame_post_draw
     check(root.get_texture().get_image().save_png(out.path_join(filename)) == OK, filename)
 
+func skip_entrance() -> void:
+    var entrance_running: bool = game.mode == "entrance" and is_instance_valid(game.hero_entrance) and game.hero_entrance.running
+    check(entrance_running, "Map confirmation starts the Hero Entrance")
+    if entrance_running:
+        await click(game.hero_entrance.skip)
+
 func run() -> void:
     var args := OS.get_cmdline_user_args()
     if not args.is_empty():
@@ -64,6 +70,7 @@ func run() -> void:
     await click(garage.play_button)
     await click(game.map_select.choices[Maps.RUIN_ALLEY])
     await click(game.map_select.start)
+    await skip_entrance()
     check(game.mode == "playing" and game.map_id == Maps.RUIN_ALLEY and game.map_geometry == null, "Ruin Alley did not launch")
     game.set_process(false)
     game._advance(2.0)
@@ -77,6 +84,7 @@ func run() -> void:
     check(game.map_select.selected == Maps.MSG_FACTORY, "Factory selection was lost")
     await capture("map-select.png")
     await click(game.map_select.start)
+    await skip_entrance()
     check(game.mode == "playing" and game.map_id == Maps.MSG_FACTORY and game.map_geometry != null, "MSG Factory did not launch")
     game.set_process(false)
     game._advance(2.0)

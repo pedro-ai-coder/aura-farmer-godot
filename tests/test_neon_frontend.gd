@@ -64,6 +64,10 @@ func verify() -> void:
     expect(not garage.active and garage.game.mode=="maps","Map select opens even during an active entry transition")
     garage.game.map_select.choices[garage.game.SoloMaps.RUIN_ALLEY].pressed.emit()
     garage.game.map_select.start.pressed.emit()
+    var entrance_running: bool = garage.game.mode == "entrance" and is_instance_valid(garage.game.hero_entrance) and garage.game.hero_entrance.running
+    expect(entrance_running, "Map confirmation starts the Hero Entrance")
+    if entrance_running:
+        garage.game.hero_entrance.skip.pressed.emit()
     expect(garage.game.mode=="playing","Confirming the selected map starts Solo")
     expect(garage.game.hero.id=="cool-kid" and garage.game.hero_appearance=="female","Selected identity/kit survives the transition")
     expect(not garage.showcase.enabled,"Showcase pauses during gameplay")

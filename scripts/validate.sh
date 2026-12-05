@@ -89,6 +89,7 @@ run_check enemy-navigation --headless --path . --script res://tests/test_enemy_n
 run_check seeded-rng --headless --path . --script res://tests/test_phaser_rng.gd
 run_check hero-animation --headless --path . --script res://tests/test_hero_animation.gd
 run_check cpk-design-system --headless --path . --script res://tests/test_cpk_design_system.gd
+run_check hero-entrance --headless --path . --script res://tests/test_hero_entrance.gd
 run_check signal-breaker-garage --headless --path . --script res://tests/test_signal_breaker_garage.gd
 run_check neon-frontend --headless --path . --script res://tests/test_neon_frontend.gd
 run_check neon-menu-journey --headless --path . --script res://tests/test_neon_menu_journey.gd

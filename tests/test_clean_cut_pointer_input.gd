@@ -42,6 +42,10 @@ func choose_ruin_alley(game) -> void:
     expect(game.mode == "maps" and game.map_select.start.disabled, "Run requires an explicit map choice")
     await click(game.map_select.choices[game.SoloMaps.RUIN_ALLEY])
     await click(game.map_select.start)
+    var entrance_running: bool = game.mode == "entrance" and is_instance_valid(game.hero_entrance) and game.hero_entrance.running
+    expect(entrance_running, "Map confirmation starts the Hero Entrance")
+    if entrance_running:
+        await click(game.hero_entrance.skip)
 
 func verify() -> void:
     for extent in [Vector2i(1920,1080),Vector2i(1600,900),Vector2i(1280,720),Vector2i(915,412),Vector2i(844,390),Vector2i(390,844)]:
