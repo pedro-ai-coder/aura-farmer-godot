@@ -33,6 +33,22 @@ func _check() -> void:
             var sprite: Texture2D = visuals.enemy_frame(kind, frame)
             if sprite == null or sprite.get_width() <= 0 or sprite.get_height() <= 0:
                 missing.append(kind + " (frame " + str(frame) + ")")
+    # Landmarks on the pinned enemies.png: terminal roof, feet and neighboring phone.
+    var region: Rect2 = ApprovedVisuals.TERMINAL_REGION
+    if not region.has_point(Vector2(511, 851)) or not region.has_point(Vector2(457, 1114)) or region.has_point(Vector2(359, 1016)):
+        missing.append("Terminal crop must retain its roof and feet and exclude the adjacent phone")
+    var sheet := visuals.texture("enemies") as Texture2D
+    if sheet != null:
+        var anchor := Vector2(102, 207)
+        var size := 19.0 * 3.1
+        var tile := sheet.get_size() / 4.0
+        var rect := ApprovedVisuals.terminal_draw_rect(sheet.get_size(), anchor, size)
+        var texel_scale := Vector2(size, size) / tile
+        var foot := Vector2(457, 1114)
+        var original_foot := anchor - Vector2(size * 0.5, size) + (foot - Vector2(tile.x, tile.y * 3.0)) * texel_scale
+        var cropped_foot := rect.position + (foot - region.position) * rect.size / region.size
+        if not (rect.size / region.size).is_equal_approx(texel_scale) or not cropped_foot.is_equal_approx(original_foot):
+            missing.append("Terminal crop must preserve its texel scale and foot position")
     # Art candidates must remain outside the imported resource namespace.
     for candidate in [
         "res://assets/art-production/character-hype-clean-cut/v1/weapons/chad-hands/icon-v5-candidate.png",

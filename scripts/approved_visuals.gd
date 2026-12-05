@@ -5,6 +5,8 @@ extends RefCounted
 ## Art is SHA-verified at Web build time. Never modify gameplay or RNG here.
 
 const ROOT := "res://assets/approved/"
+## The Silence Terminal crosses the nominal cell's upper edge on the pinned enemies sheet.
+const TERMINAL_REGION := Rect2(389, 844, 293, 290)
 ## V2 candidate resources remain isolated from immutable approved hero art.
 const VIXEN_V2_ATLAS_PATH := "res://assets/art-candidates/pixel-vixen/v2/pixel-vixen-atlas-v2.png"
 const VIXEN_V2_PORTRAIT_PATH := "res://assets/art-candidates/pixel-vixen/v2/pixel-vixen-portrait-v2.png"
@@ -217,14 +219,24 @@ static func enemy_visual_kind(enemy: Dictionary, animation_time: float) -> Strin
         return "boss-berserk"
     return kind
 
+static func terminal_draw_rect(atlas_size: Vector2, position: Vector2, size: float) -> Rect2:
+    # Preserve the original cell-to-world transform for every retained texel.
+    var tile := atlas_size / 4.0
+    var cell_origin := Vector2(tile.x, tile.y * 3.0)
+    var texel_scale := Vector2(size, size) / tile
+    var top_left := position - Vector2(size * 0.5, size)
+    return Rect2(top_left + (TERMINAL_REGION.position - cell_origin) * texel_scale,
+        TERMINAL_REGION.size * texel_scale)
+
 func draw_enemy(canvas: CanvasItem, enemy: Dictionary, animation_time: float = 0.0, death_age: float = -1.0, reduced_motion: bool = false, draw_offset: Vector2 = Vector2.ZERO, frame_override: int = -1) -> bool:
     var kind := enemy_visual_kind(enemy,animation_time)
     if kind == "terminal":
         var atlas := texture("enemies")
         if atlas == null: return false
-        var tile := atlas.get_size()/4.0
-        var size := float(enemy.get("radius",15))*3.1
-        canvas.draw_texture_rect_region(atlas,Rect2(Vector2(enemy["pos"])-Vector2(size/2,size),Vector2.ONE*size),Rect2(Vector2(tile.x,tile.y*3),tile),Color(1,1,1,1.0 if death_age < 0 else maxf(0,1-death_age/0.8)))
+        var size := float(enemy.get("radius", 15)) * 3.1
+        var destination := terminal_draw_rect(atlas.get_size(), enemy["pos"], size)
+        var alpha := 1.0 if death_age < 0 else maxf(0.0, 1.0 - death_age / 0.8)
+        canvas.draw_texture_rect_region(atlas, destination, TERMINAL_REGION, Color(1, 1, 1, alpha))
         return true
     if not enemy_rows.has(kind):
         return false
