@@ -156,6 +156,10 @@ run_check mobile-fluency --headless --path . --script res://tests/mobile_fluency
 
 python3 scripts/verify_hud_candidates.py
 run_check hud-v2 --headless --path . --script res://tests/hud_v2/test_hud.gd
+python3 scripts/verify_illustrated_enemy_pack.py
+run_check enemy-presentation --headless --path . --script res://tests/hud_v2/test_enemy_presentation.gd
+run_check enemy-review --headless --path . --script res://tests/hud_v2/test_enemy_presentation.gd -- --illustrated-enemies --enemy-v2-review
+run_check enemy-v2-lab --headless --path . --script res://tests/test_enemy_v2.gd -- --enemy-v2-review
 run_check ui-cohesion --headless --path . --script res://tests/ui_cohesion/test_cohesion.gd
 run_check ui-final-polish --headless --path . --script res://tests/ui_final_polish/test_polish.gd
 run_check threat-indicator --headless --path . --script res://tests/threat_indicator/test_indicator.gd

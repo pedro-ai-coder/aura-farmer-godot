@@ -47,12 +47,15 @@ codesign/enable=false
     (destination / "build").mkdir()
 
 
-def verify(path: Path, included: bool, no_u: bool = False) -> None:
+def verify(path: Path, included: bool, no_u: bool = False, passive_lab: bool = False) -> None:
     sys.path.insert(0, str(ROOT / "scripts"))
     from check_icon_pack import directory
 
     entries = directory(path.read_bytes())
-    assert not any(name.startswith("tests/") or name.startswith("qa/") for name in entries), "QA resources in gameplay pack"
+    for name in entries:
+        if name.startswith("tests/") or (name.startswith("qa/") and not
+            (passive_lab and name.startswith("qa/passive_vfx_lab/"))):
+            raise ValueError(f"Unexpected QA resource in gameplay pack: {name}")
     artwork = [name for name in entries if name.startswith("assets/experimental/no-u-v4/")]
     if bool(artwork) != no_u:
         raise ValueError(f"Unexpected V4 artwork packaging: {artwork!r}")
@@ -80,8 +83,9 @@ if __name__ == "__main__":
     parser.add_argument("--target", choices=("windows", "web"), default="windows")
     parser.add_argument("--review", action="store_true")
     parser.add_argument("--no-u", action="store_true")
+    parser.add_argument("--passive-lab", action="store_true")
     args = parser.parse_args()
     if args.stage:
         stage(args.stage.resolve(), args.target, args.no_u)
     else:
-        verify(args.verify.resolve(), args.review or args.no_u, args.no_u)
+        verify(args.verify.resolve(), args.review or args.no_u, args.no_u, args.passive_lab)

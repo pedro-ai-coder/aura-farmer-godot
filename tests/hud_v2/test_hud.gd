@@ -81,13 +81,15 @@ func verify() -> void:
         expect(skin.wave.text.begins_with("WAVE ") and hud.wave_clock.text=="10:25" and skin.boss_text.visible,"Centered wave/clock remain separate from live boss information")
         expect(skin.wave.get_theme_font("font").get_string_size(skin.wave.text,HORIZONTAL_ALIGNMENT_LEFT,-1,skin.wave.get_theme_font_size("font_size")).x<=skin.wave.size.x+1,"Boss clock remains unclipped")
         expect(hud.boss_hp.text=="30000 / 30000 HP","Boss HP comes from actual canonical simulation values")
-        expect(hud.boss_portrait.texture==game.art.enemy_frame("boss",0),"Original approved Big Hater frame identifies the encounter")
+        var overfeed: Array = game.art.illustrated_enemies.subjects["the-overfeed"].textures
+        expect(hud.boss_portrait.texture == overfeed[0], "Approved Big Hater portrait identifies the encounter")
         var boss_module: Control=hud.modules["TopCenterBossStatus"]
         var pause_module: Control=hud.modules["TopRightPause"]
         expect(is_equal_approx(boss_module.get_rect().get_center().x,skin.view.x*0.5) and not boss_module.get_rect().intersects(pause_module.get_rect()),"Boss stays below the centered wave without displacing Pause")
         expect(is_equal_approx(boss_module.position.y,hud.modules["TopCenterWaveTimer"].get_rect().end.y+2),"Boss frame connects immediately beneath Wave")
         game.enemies[-1]["hp"]=17001;game.run_time=720;skin.refresh()
         expect(hud.boss_hp.text=="17001 / 30000 HP" and skin.warning.text=="FULL HATER MODE","Live damage and Berserk phase remain visible within boss module")
+        expect(hud.boss_portrait.texture == overfeed[18], "Big Hater switches to the approved Berserk portrait")
         game.run_time=625;skin.refresh()
         for i in range(hud.reserved.size()):
             for j in range(i+1,hud.reserved.size()):expect(not hud.reserved[i].intersects(hud.reserved[j]),"Boss HUD regions remain separate")

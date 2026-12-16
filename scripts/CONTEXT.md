@@ -80,3 +80,5 @@ bash scripts/validate.sh
 - `./big_hater_presentation.gd` uses the active run clock for the entrance and the existing finish clock for the results reveal. `combat_audio.gd` plays the candidate cues through the existing audio preferences and modal lifecycle.
 
 - Wave music streams start at the beginning of their authored loop on Web. The Godot Sample position can exceed one loop. Native playback keeps the position-based handoff.
+
+- Ordinary gameplay binds the approved roster through `review/illustrated_enemy_art.gd`. The gallery, F8 comparison and historical `review/enemy_v2.gd` Lab remain opt-in QA features.

@@ -18,7 +18,14 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 REVIEW_FEATURE=""
 REVIEW_ARGS=()
-if [[ "${VERCEL_ENV:-}" == "preview" && ( "${VERCEL_GIT_COMMIT_REF:-}" == "review/six-to-seven-gameplay-v1" || "${VERCEL_GIT_COMMIT_REF:-}" == "review/six-to-seven-neon-impact-v3" ) ]]; then
+if [[ "${ENEMY_ROSTER_REVIEW:-0}" == "1" ]]; then
+    if [[ -n "${VERCEL_ENV:-}" && "${VERCEL_ENV:-}" != "preview" ]]; then
+        echo "ERROR: Enemy Roster Review requires the Vercel Preview environment." >&2
+        exit 2
+    fi
+    REVIEW_FEATURE="enemy_art_review"
+    REVIEW_ARGS+=(--passive-lab)
+elif [[ "${VERCEL_ENV:-}" == "preview" && ( "${VERCEL_GIT_COMMIT_REF:-}" == "review/six-to-seven-gameplay-v1" || "${VERCEL_GIT_COMMIT_REF:-}" == "review/six-to-seven-neon-impact-v3" ) ]]; then
     REVIEW_FEATURE="six_to_seven_review"
     REVIEW_ARGS+=(--review)
 elif [[ "${VERCEL_ENV:-}" == "preview" && ( "${VERCEL_GIT_COMMIT_REF:-}" == "codex/no-u-counter-pulse" || "${VERCEL_GIT_COMMIT_REF:-}" == "experiment/no-u-reverse-impact-v2" || "${VERCEL_GIT_COMMIT_REF:-}" == "experiment/no-u-reverse-impact-v3" ) ]]; then
@@ -34,9 +41,21 @@ python3 scripts/verify_female_variants.py
 python3 scripts/verify_pickup_candidates.py
 python3 scripts/verify_weapon_presence.py
 BUILD_SHA="${VERCEL_GIT_COMMIT_SHA:-}"
-if [[ -z "$BUILD_SHA" ]]; then BUILD_SHA="$(git rev-parse HEAD)"; fi
-if [[ ! "$BUILD_SHA" =~ ^[a-fA-F0-9]{7,40}$ ]]; then
-    echo "ERROR: Invalid build revision." >&2
+if checkout_sha="$(git rev-parse --verify HEAD 2>/dev/null)"; then
+    if [[ -n "$BUILD_SHA" && "$BUILD_SHA" != "$checkout_sha" ]]; then
+        echo "ERROR: Build revision $BUILD_SHA differs from checkout $checkout_sha." >&2
+        exit 2
+    fi
+    BUILD_SHA="$checkout_sha"
+    untracked_inputs="$(git ls-files --others --exclude-standard -- assets scenes scripts web \
+        project.godot export_presets.cfg ':!*.import' ':!*.uid' ':!scripts/__pycache__/**')"
+    if ! git diff --quiet HEAD -- || [[ -n "$untracked_inputs" ]]; then
+        echo "ERROR: Commit runtime changes before making a revision-stamped Web export." >&2
+        exit 2
+    fi
+fi
+if [[ ! "$BUILD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+    echo "ERROR: A full Git SHA is required for the Web export." >&2
     exit 2
 fi
 EXPORT_BASENAME="game-${BUILD_SHA:0:12}"
@@ -121,14 +140,21 @@ run_godot() {
     fi
 }
 EXPORT_ROOT="$ROOT"
-if [[ -n "$REVIEW_FEATURE" ]]; then
+EXPORT_PRESET="Web"
+python3 scripts/verify_illustrated_enemy_pack.py
+if [[ "$REVIEW_FEATURE" == "enemy_art_review" ]]; then
+    EXPORT_ROOT="$WORKDIR/$REVIEW_FEATURE"
+    mkdir "$EXPORT_ROOT"
+    cp -a --reflink=auto assets docs scenes scripts web project.godot export_presets.cfg "$EXPORT_ROOT/"
+    python3 tests/passive_vfx_lab/prepare_web_preview.py --prepare "$EXPORT_ROOT" --keep-entrypoint --revision "$BUILD_SHA"
+    EXPORT_PRESET="Web Enemy Art Review"
+elif [[ -n "$REVIEW_FEATURE" ]]; then
     EXPORT_ROOT="$WORKDIR/$REVIEW_FEATURE"
     python3 tests/six_to_seven/review_export.py --stage "$EXPORT_ROOT" --target web "${REVIEW_ARGS[@]}"
     echo "Exporting gameplay review ($REVIEW_FEATURE)"
 fi
 run_godot import --headless --path "$EXPORT_ROOT" --import
-EXPORT_PRESET="Web"
-if [[ "${PERFORMANCE_REVIEW:-0}" == "1" ]]; then EXPORT_PRESET="Web Performance Review"; fi
+if [[ "$EXPORT_PRESET" == "Web" && "${PERFORMANCE_REVIEW:-0}" == "1" ]]; then EXPORT_PRESET="Web Performance Review"; fi
 run_godot export --headless --path "$EXPORT_ROOT" --export-release "$EXPORT_PRESET" "$ROOT/build/web/$EXPORT_BASENAME.html"
 mv "build/web/$EXPORT_BASENAME.html" build/web/index.html
 cp web/platform.js web/aura.webmanifest build/web/
@@ -142,13 +168,7 @@ done
 cp assets/fonts/hero-clash/Archivo.ttf build/web/fullscreen-archivo.ttf
 cp assets/fonts/hero-clash/OFL-Archivo.txt build/web/fullscreen-font-license.txt
 if [[ "${PERFORMANCE_REVIEW:-0}" == "1" ]]; then cp web/performance.js build/web/; fi
-if [[ -n "$REVIEW_FEATURE" ]]; then
-    printf '{"commit":"%s","engine":"%s","executable":"%s","review":"%s"}\n' "$BUILD_SHA" "$VERSION" "$EXPORT_BASENAME" "$REVIEW_FEATURE" > build/web/build.json
-else
-    printf '{"commit":"%s","engine":"%s","executable":"%s"}\n' "$BUILD_SHA" "$VERSION" "$EXPORT_BASENAME" > build/web/build.json
-fi
-
-for file in platform.js aura.webmanifest fullscreen-button.png fullscreen-button-hover.png fullscreen-button-focus.png fullscreen-button-pressed.png fullscreen-archivo.ttf fullscreen-font-license.txt index.html "$EXPORT_BASENAME.js" "$EXPORT_BASENAME.wasm" "$EXPORT_BASENAME.pck" build.json; do
+for file in platform.js aura.webmanifest fullscreen-button.png fullscreen-button-hover.png fullscreen-button-focus.png fullscreen-button-pressed.png fullscreen-archivo.ttf fullscreen-font-license.txt index.html "$EXPORT_BASENAME.js" "$EXPORT_BASENAME.wasm" "$EXPORT_BASENAME.pck"; do
     if [[ ! -s "build/web/$file" ]]; then
         echo "ERROR: Web export missing or empty: build/web/$file" >&2
         exit 5
@@ -169,5 +189,13 @@ PERFORMANCE_CHECK=()
 if [[ "${PERFORMANCE_REVIEW:-0}" == "1" ]]; then PERFORMANCE_CHECK+=(--review); fi
 python3 scripts/verify_performance_export.py "build/web/$EXPORT_BASENAME.pck" "${PERFORMANCE_CHECK[@]}"
 python3 tests/six_to_seven/review_export.py --verify "build/web/$EXPORT_BASENAME.pck" "${REVIEW_ARGS[@]}"
+if [[ "$REVIEW_FEATURE" == "enemy_art_review" ]]; then
+    python3 tests/passive_vfx_lab/prepare_web_preview.py --verify "build/web/$EXPORT_BASENAME.pck"
+    python3 scripts/verify_illustrated_enemy_pack.py --review "build/web/$EXPORT_BASENAME.pck"
+else
+    # Keep the source tree out of res:// so editor-only files cannot satisfy a pack check.
+    run_godot ordinary-enemies --headless --path "$WORKDIR" --main-pack "$ROOT/build/web/$EXPORT_BASENAME.pck" --script "$ROOT/tests/check_ordinary_enemy_pack.gd"
+fi
+python3 scripts/write_web_build_manifest.py build/web "$BUILD_SHA" "$VERSION" "$EXPORT_BASENAME" "$REVIEW_FEATURE"
 echo "SUCCESS: Official Godot Web export prepared in build/web"
 du -sh build/web

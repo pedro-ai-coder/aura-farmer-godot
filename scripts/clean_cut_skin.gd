@@ -350,9 +350,10 @@ func refresh() -> void:
     var boss_hp := 0.0
     for enemy: Dictionary in game.enemies:
         if enemy["kind"]=="boss" or game.SoloEnemyRulesScript.is_event(str(enemy["kind"])):boss_hp+=float(enemy["hp"])
+    var stock_enemy_art: bool = game.art.illustrated_enemies != null and game.art.illustrated_enemies.stock
     var next_key := str([ui.revision,view,shift,game.mode,game.hero_index,game.hero_appearance,game.selected_card_index,interactions,
         ceili(game.hp),game.max_hp,ceili(game.shield),game.xp,game.level,int(game.run_time),game.wave,
-        int(game.aura),int(game.flex_time*10),int(game.flex_lock*10),bool(game.profile["settings"].get("reducedMotion",false)),game.legendary_spent,boss_hp])
+        int(game.aura),int(game.flex_time*10),int(game.flex_lock*10),bool(game.profile["settings"].get("reducedMotion",false)),game.legendary_spent,boss_hp,stock_enemy_art])
     if next_key==layout_key:
         if game.performance_probe!=null:game.performance_probe.add(&"hud",Time.get_ticks_usec()-perf_hud_start)
         return

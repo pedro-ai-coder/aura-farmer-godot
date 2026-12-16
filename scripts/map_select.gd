@@ -3,6 +3,8 @@ extends Control
 const Maps = preload("res://scripts/solo_maps.gd")
 const Neon = preload("res://scripts/neon_arcade.gd")
 const World = preload("res://scripts/solo_world_rules.gd")
+const ENEMY_GALLERY_PATH := "res://scripts/review/illustrated_enemy_gallery.gd"
+const BENCHMARK_ENEMIES := ["reply-goblin", "ratio-ram", "ping-sniper"]
 
 var game
 var selected: StringName
@@ -16,6 +18,10 @@ var visual: Button
 var no_u_density := 0
 var no_u_case := 0
 var contract_button: Button
+var enemy_gallery: Control
+var enemy_atlas_button: Button
+var enemy_qa_button: Button
+var enemy_lab_button: Button
 const NO_U_CASES := ["LIVE COMBAT", "HP HIT", "SHIELD ONLY", "SIMULTANEOUS", "RECHARGE", "FATAL", "ENVIRONMENT"]
 var no_u_treatment := 3
 const NO_U_TREATMENTS := ["A / BASELINE", "B / COUNTER-PULSE V1", "C / REVERSE IMPACT V3", "D / REVERSE IMPACT V4"]
@@ -53,7 +59,43 @@ func install(owner_game) -> void:
         contract_button = _button("INPUT / " + NO_U_CASES[0], func():
             no_u_case = (no_u_case + 1) % NO_U_CASES.size()
             contract_button.text = "INPUT / " + NO_U_CASES[no_u_case])
+    if game.enemy_art_review and game.art.illustrated_enemies != null:
+        enemy_atlas_button = _button("ENEMY ART REVIEW", _open_enemy_gallery)
+        enemy_qa_button = _button("QUICK ENCOUNTER · QA", _start_enemy_qa)
+        var gallery_script := load(ENEMY_GALLERY_PATH) as Script
+        enemy_gallery = gallery_script.new()
+        add_child(enemy_gallery)
+        enemy_gallery.install(game.art.illustrated_enemies, game.art)
+        enemy_gallery.fight_requested.connect(_launch_enemy_qa)
+        enemy_gallery.visibility_changed.connect(_refresh_enemy_gallery_focus)
+    if game.enemy_v2_script != null:
+        enemy_lab_button = _button("START ENEMY V2 LAB", _start_enemy_lab)
+    if enemy_gallery != null:
+        move_child(enemy_gallery, -1)
     clear_selection()
+
+func _open_enemy_gallery() -> void:
+    enemy_gallery.size = size
+    enemy_gallery.set_map_name(Maps.NAMES[_enemy_qa_map()])
+    enemy_gallery.show()
+    enemy_gallery.subject.grab_focus()
+
+func _start_enemy_qa() -> void:
+    _launch_enemy_qa(PackedStringArray(BENCHMARK_ENEMIES))
+
+func _start_enemy_lab() -> void:
+    game.start_selected_map(selected, false, false, 0, -1, 0, false, PackedStringArray(), true)
+
+func _enemy_qa_map() -> StringName:
+    return Maps.RUIN_ALLEY if selected.is_empty() else selected
+
+func _launch_enemy_qa(roster: PackedStringArray, wave := 0, full_build := false) -> void:
+    enemy_gallery.hide()
+    game.start_selected_map(_enemy_qa_map(), false, false, 0, -1, 0, false, roster, false, wave, full_build)
+
+func _refresh_enemy_gallery_focus() -> void:
+    if not enemy_gallery.is_visible_in_tree() and is_visible_in_tree():
+        enemy_atlas_button.grab_focus()
 
 func _cycle_no_u() -> void:
     no_u_density = (no_u_density + 1) % NO_U_SCENARIOS.size()
@@ -79,6 +121,8 @@ func _button(caption: String, action: Callable, primary: bool = false) -> Button
     return button
 
 func clear_selection() -> void:
+    if enemy_gallery != null:
+        enemy_gallery.hide()
     if qa != null:
         qa.button_pressed = false
         visual.button_pressed = false
@@ -101,6 +145,10 @@ func _select(id: StringName) -> void:
         button.text = ("%s  ✓" if active else "%s") % Maps.NAMES[map_id]
         button.add_theme_stylebox_override("pressed", Neon.box(Neon.LIME, Neon.LIME, 2))
     start.disabled = selected.is_empty()
+    if enemy_qa_button != null:
+        enemy_qa_button.disabled = start.disabled
+    if enemy_lab_button != null:
+        enemy_lab_button.disabled = start.disabled
     _update_focus_order()
     queue_redraw()
 
@@ -112,6 +160,12 @@ func _update_focus_order() -> void:
             buttons.append(visual)
     if contract_button != null:
         buttons.append(contract_button)
+    if enemy_atlas_button != null:
+        buttons.append(enemy_atlas_button)
+        if not enemy_qa_button.disabled:
+            buttons.append(enemy_qa_button)
+    if enemy_lab_button != null and not enemy_lab_button.disabled:
+        buttons.append(enemy_lab_button)
     buttons.append(back)
     if not start.disabled:
         buttons.append(start)
@@ -127,7 +181,9 @@ func refresh(offset: Vector2, extent: Vector2) -> void:
     position = offset
     size = extent
     var card_width := minf(440, (size.x - 64) / 2)
-    var qa_height := (112 if contract_button != null else 60) if qa != null else 0
+    var qa_height := (112 if contract_button != null else 60) if qa != null else (60 if enemy_atlas_button != null else 0)
+    if enemy_lab_button != null:
+        qa_height += 56
     var preview_height := clampf(size.y - 250 - qa_height, 0, card_width * 0.75)
     var center := size * 0.5
     var top := center.y - (preview_height + 190 + qa_height) * 0.5
@@ -147,6 +203,15 @@ func refresh(offset: Vector2, extent: Vector2) -> void:
     back.size = Vector2(card_width, 52)
     start.position = Vector2(right, bottom + 75)
     start.size = Vector2(card_width, 52)
+    if enemy_atlas_button != null:
+        enemy_atlas_button.position = Vector2(left, bottom + 135)
+        enemy_atlas_button.size = Vector2(card_width, 48)
+        enemy_qa_button.position = Vector2(right, bottom + 135)
+        enemy_qa_button.size = Vector2(card_width, 48)
+        enemy_gallery.size = size
+    if enemy_lab_button != null:
+        enemy_lab_button.size = Vector2(card_width * 2 + 20, 48)
+        enemy_lab_button.position = Vector2(left, bottom + 135 + (56 if enemy_atlas_button != null else 0))
     if qa != null:
         qa.position = Vector2(left, bottom + 135)
         qa.size = Vector2(card_width, 48)

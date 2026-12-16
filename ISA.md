@@ -16,3 +16,17 @@ The selected hero walks into the selected arena, owns a recognizable signature b
 ## Anti-criteria
 
 This feature does not alter gameplay rules, stable asset identities, Wave Music V1, Flex, the Big Hater or canonical approval.
+
+## M0 enemy release
+
+The approved 16-enemy presentation follows the existing encounter clocks from Hero Entrance through results. Ordinary play uses the same art as the reviewed build without enabling the review UI.
+
+| ID | Criterion | Probe |
+| --- | --- | --- |
+| R1 | Every combat ID uses its approved illustrated atlas in ordinary play. | Match 16 atlas hashes, 276 frames, anchors and bindings against the reviewed manifest. Exclude the terminal objective. |
+| R2 | Warnings and portraits identify the active boss throughout combat. | Check all five encounters, tracking bounds and Big Hater Berserk in both default and review modes. |
+| R3 | Ordinary exports include the roster and exclude Lab content. | Inspect the actual exported pack, launch without flags and exercise the map picker and F8. |
+| R4 | Explicit QA entry points retain the original comparison and fixture controls. | Run enemy presentation and historical Lab tests with the opt-in flags. |
+| R5 | Presentation leaves the existing simulation, saves, hero handoff and results intact. | Compare seeded legal-input runs, verify victory and retry, and run the existing gameplay, progression and audio checks. |
+
+Reference for CPK-M0-ENEMY-RELEASE-001 is the creator-approved presentation at `adebb62eb46fbfe668c48c97d0ceb51617093bd6`. No new art, roster rules or balance changes are included.
