@@ -150,10 +150,12 @@ func _verify() -> void:
     Input.parse_input_event(event)
     Input.flush_buffered_events()
     _check(art.stock and before == game.rng.state, "Stock comparison does not consume simulation RNG")
+    game.queue_redraw()
     await _capture("03-stock-combat")
     Input.parse_input_event(event.duplicate())
     Input.flush_buffered_events()
     _check(not art.stock, "Comparison returns to candidate sprites")
+    game.queue_redraw()
     await _capture("03b-candidate-matched")
     game.set_process(true)
     var deadline: float = game.run_time + 2.45

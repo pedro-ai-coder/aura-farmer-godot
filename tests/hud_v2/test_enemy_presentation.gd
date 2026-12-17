@@ -122,6 +122,8 @@ func _verify() -> void:
         overlay.sample_at(10000)
         overlay.sample_at(11000)
         _check(overlay.cue.visible and overlay.cue.text == binding[1].to_upper(), id + " canonical off-screen cue")
+        game.queue_redraw()
+        await _capture(id + "-edge")
         var illustrated_bounds: Rect2 = overlay.enemy_bounds(enemy, Transform2D.IDENTITY)
         var compare := InputEventKey.new()
         compare.keycode = KEY_F8
@@ -139,6 +141,8 @@ func _verify() -> void:
         skin.refresh()
         _check(hud.boss_portrait.texture == idle, id + " return from stock without waiting for gameplay")
         enemy.pos = original_position
+        overlay.reset()
+        game.queue_redraw()
 
         if id == "boss":
             game.run_time = game.SoloClock.BERSERK_AT

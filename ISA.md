@@ -24,7 +24,7 @@ The approved 16-enemy presentation follows the existing encounter clocks from He
 | ID | Criterion | Probe |
 | --- | --- | --- |
 | R1 | Every combat ID uses its approved illustrated atlas in ordinary play. | Match 16 atlas hashes, 276 frames, anchors and bindings against the reviewed manifest. Exclude the terminal objective. |
-| R2 | Warnings and portraits identify the active boss throughout combat. | Check all five encounters, tracking bounds and Big Hater Berserk in both default and review modes. |
+| R2 | Warnings and portraits identify the active boss throughout combat. | Check five encounters, Big Hater Berserk and separate HUD occlusion from viewport clipping at six sizes. Verify edge cues before resetting each fixture. |
 | R3 | Ordinary exports include the roster and exclude Lab content. | Inspect the actual exported pack, launch without flags and exercise the map picker and F8. |
 | R4 | Explicit QA entry points retain the original comparison and fixture controls. | Run enemy presentation and historical Lab tests with the opt-in flags. |
 | R5 | Presentation leaves the existing simulation, saves, hero handoff and results intact. | Compare seeded legal-input runs, verify victory and retry, and run the existing gameplay, progression and audio checks. |
