@@ -27,6 +27,6 @@ The approved 16-enemy presentation follows the existing encounter clocks from He
 | R2 | Warnings and portraits identify the active boss throughout combat. | Check five encounters, Big Hater Berserk and separate HUD occlusion from viewport clipping at six sizes. Verify edge cues before resetting each fixture. |
 | R3 | Ordinary exports include the roster and exclude Lab content. | Inspect the actual exported pack, launch without flags and exercise the map picker and F8. |
 | R4 | Explicit QA entry points retain the original comparison and fixture controls. | Run enemy presentation and historical Lab tests with the opt-in flags. |
-| R5 | Presentation leaves the existing simulation, saves, hero handoff and results intact. | Compare seeded legal-input runs, verify victory and retry, and run the existing gameplay, progression and audio checks. |
+| R5 | Presentation leaves the existing simulation, saves, hero handoff and results intact. | Compare seeded legal-input runs and all three irregular-frame hashes with unchanged main on the same runner. Verify victory and retry, then run gameplay, progression and audio checks. |
 
 Reference for CPK-M0-ENEMY-RELEASE-001 is the creator-approved presentation at `adebb62eb46fbfe668c48c97d0ceb51617093bd6`. No new art, roster rules or balance changes are included.
