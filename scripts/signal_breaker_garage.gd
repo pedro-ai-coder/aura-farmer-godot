@@ -45,6 +45,10 @@ var touch_armed: Dictionary={}
 var swallow_emulated:=false
 
 func _ready() -> void:
+    if OS.has_feature("web") and OS.has_feature("enemy_art_review") and JavaScriptBridge.eval(
+        "new URLSearchParams(location.search).get('lab') === 'passive-vfx'", true):
+        get_tree().call_deferred("change_scene_to_file", "res://qa/passive_vfx_lab/main.tscn")
+        return
     get_window().title="CLUTCHPUNKS"
     mouse_filter=Control.MOUSE_FILTER_IGNORE
     game=_create_run();add_child(game)
@@ -265,6 +269,8 @@ func open_settings() -> void:
     _leave_garage();game.presentation.open_settings("menu")
 
 func _process(_delta: float) -> void:
+    if game == null:
+        return
     if not active and game!=null and game.mode=="menu":
         game._clear_touch();game.set_process(false);game.process_mode=Node.PROCESS_MODE_DISABLED
         game.hide();game.layer.hide();garage_layer.show();active=true;showcase.enabled=true;selection_open=false

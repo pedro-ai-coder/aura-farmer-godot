@@ -27,3 +27,5 @@ node tests/test_performance_web.cjs
 ```
 
 For relevant changes, also inspect [scripts](../scripts/CONTEXT.md) and [tests](../tests/CONTEXT.md).
+
+- Ordinary Web uses the approved roster. Only the protected Enemy Art Review export includes the gallery, historical Lab and `/?lab=passive-vfx` comparison.

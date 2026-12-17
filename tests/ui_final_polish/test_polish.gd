@@ -37,12 +37,16 @@ func verify() -> void:
         game.boss_spawned=true;game.run_time=725;await settle(game)
         var transform: Transform2D=skin.get_global_transform_with_canvas().affine_inverse()*game.get_global_transform_with_canvas()
         var status: Rect2=hud.modules["TopLeftHeroStatus"].get_rect()
-        var point:=Vector2(status.get_center().x,status.end.y+55)
-        game._spawn_enemy("boss",{"pos":transform.affine_inverse()*point})
-        game.enemies[-1]["hp"]=17001
-        game._update_text();skin.refresh();await settle_threat(hud)
+        game._spawn_enemy("boss",{"pos":transform.affine_inverse()*status.get_center()})
         var boss: Dictionary=game.enemies[-1]
+        boss["hp"]=17001
+        # Position the actual silhouette under the status panel, independent of its foot anchor.
+        var initial: Rect2=overlay.enemy_bounds(boss,transform)
+        var corner: Vector2=(status.get_center()-initial.size*0.5).max(Vector2.ONE)
+        boss["pos"]=transform.affine_inverse()*(transform*Vector2(boss["pos"])+corner-initial.position)
+        game._update_text();skin.refresh();await settle_threat(hud)
         var bounds: Rect2=overlay.enemy_bounds(boss,transform)
+        expect(status.intersects(bounds),"Controlled silhouette intersects the hero status panel")
         expect(Rect2(Vector2.ZERO,skin.view).encloses(bounds),"Controlled actor overlaps HUD without viewport clipping")
         expect(overlay.actor_hits==1 and overlay.cue.visible and not overlay.clipped_boss,"HUD occlusion is distinguished from clipping")
         expect(skin.player_plate.self_modulate.a==1 and skin.portrait.visible and skin.hero_name.visible,"Covered boss never hides hero frame, portrait or name")

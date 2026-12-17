@@ -57,3 +57,5 @@ The accepted Neon production continuation updates legacy illustrated-card/feedba
 
 - `test_web_wave_audio.mjs` records Chromium output and checks post-gain wave audio through an ordinary Web run or a separate labelled synthetic audio fixture built by `build_wave_audio_fixture.py`.
 - `./test_hero_entrance.gd` covers twelve handoff combinations. `./capture_hero_entrance.gd` records the production Garage and map-picker route.
+
+- `test_illustrated_enemy_review.gd` checks native pose playback and combat binding. `test_enemy_v2.gd` verifies the separate historical Lab. Web staging reuses `passive_vfx_lab/prepare_web_preview.py`.

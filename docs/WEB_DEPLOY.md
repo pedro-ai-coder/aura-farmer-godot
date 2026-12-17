@@ -8,6 +8,10 @@ The Godot edition can export a **single-threaded** Web build. The project uses t
 
 The reproducible script downloads the official Godot 4.7.2 Linux editor and official export template archive from GitHub, verifies published SHA-256 checksums, extracts Web templates, imports Godot resources, and exports `build/web/index.html` plus JS/WASM/PCK assets.
 
+Build from a committed checkout. `/build.json` reports the full Git SHA and Godot pack SHA-256. `/asset-manifest.json` lists the exported files with their checksums and the asset entries in the actual Godot pack. The export checks that the approved Hero Entrance scripts are present in that pack.
+
+Leave `ENEMY_ROSTER_REVIEW` unset for ordinary builds, including production. The [approved roster](ENEMY_ILLUSTRATED_REVIEW.md) is included by default. The release probe loads the exported pack in isolation and fails if any atlas is missing or the review interface is present.
+
 This command uses public upstream downloads and does **not** introduce commercial infrastructure. **Caution:** the official export template archive is approximately **1.28 GB**, even though only Web templates are extracted. This may take significant build bandwidth and exceed Vercel Hobby resource/time allowances. This first rollout is experimental: do not report it as deployed or green until the actual remote build and browser load both succeed. Reuse build caches or shift export into a separate free GitHub workflow if the full archive cannot be fetched within Vercel limits.
 
 ## Vercel configuration

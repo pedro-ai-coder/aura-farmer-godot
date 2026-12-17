@@ -38,7 +38,7 @@
       ]
     },
     {
-      "source": "/build.json",
+      "source": "/(build|asset-manifest)\\.json",
       "headers": [
         {
           "key": "Cache-Control",

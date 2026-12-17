@@ -28,6 +28,7 @@ var textures: Dictionary = {}
 var enemy_rows: Dictionary = {}
 var enemy_images: Dictionary = {}
 var enemy_frame_cache: Dictionary = {}
+var illustrated_enemies: RefCounted
 const HISTORICAL_TEXTURES := ["sigma-atlas","cool-kid-atlas","alpha-atlas","cool-kid-flex-v2","cool-kid-rear-v2","alpha-rear-v2"]
 
 func _init() -> void:
@@ -202,6 +203,16 @@ func enemy_frame(kind: String, frame_index: int) -> Texture2D:
     }
     return frame_texture
 
+func encounter_portrait(enemy: Dictionary, time: float) -> Texture2D:
+    if enemy.is_empty():
+        return null
+    var kind: String = enemy["kind"]
+    if illustrated_enemies != null:
+        var subject: String = illustrated_enemies.active_subject(kind)
+        if not subject.is_empty():
+            return illustrated_enemies.portrait(subject, kind, time)
+    return enemy_frame(enemy_visual_kind(enemy, time), 0)
+
 static func enemy_pose_frame(enemy: Dictionary, time: float, death_age: float = -1.0) -> int:
     if death_age >= 0: return 6 if death_age < 0.16 else 7
     if time < float(enemy.get("stagger_until",0.0)): return 6
@@ -217,7 +228,10 @@ static func enemy_visual_kind(enemy: Dictionary, animation_time: float) -> Strin
         return "boss-berserk"
     return kind
 
-func draw_enemy(canvas: CanvasItem, enemy: Dictionary, animation_time: float = 0.0, death_age: float = -1.0, reduced_motion: bool = false, draw_offset: Vector2 = Vector2.ZERO, frame_override: int = -1) -> bool:
+func draw_enemy(canvas: CanvasItem, enemy: Dictionary, animation_time: float = 0.0, death_age: float = -1.0, reduced_motion: bool = false, draw_offset: Vector2 = Vector2.ZERO, frame_override: int = -1, body_pose: Transform2D = Transform2D.IDENTITY) -> bool:
+    if frame_override < 0 and illustrated_enemies != null:
+        if illustrated_enemies.draw_enemy(canvas, enemy, animation_time, death_age, reduced_motion, draw_offset):
+            return true
     var kind := enemy_visual_kind(enemy,animation_time)
     if kind == "terminal":
         var atlas := texture("enemies")
@@ -248,7 +262,11 @@ func draw_enemy(canvas: CanvasItem, enemy: Dictionary, animation_time: float = 0
         if death_age >= 0.0:
             stretch = Vector2(1.0+minf(death_age,0.20)*0.5,1.0-minf(death_age,0.20)*0.8)
         else: stretch = Vector2(1.0+flash*0.05,1.0-flash*0.05)
-    canvas.draw_set_transform(position, 0.0, stretch * (Vector2(-1.0, 1.0) if face_left else Vector2.ONE))
+    var sprite_scale := stretch * (Vector2(-1.0, 1.0) if face_left else Vector2.ONE)
+    if body_pose == Transform2D.IDENTITY:
+        canvas.draw_set_transform(position, 0.0, sprite_scale)
+    else:
+        canvas.draw_set_transform_matrix(Transform2D(0.0, position) * body_pose * Transform2D(0.0, sprite_scale, 0.0, Vector2.ZERO))
     canvas.draw_texture_rect(image, Rect2(-pivot * scale, image.get_size() * scale), false,Color(1.0+flash*0.6,1.0+flash*0.6,1.0+flash*0.6,1.0 if death_age < 0 else clampf((0.85-death_age)/0.3,0,1)))
     canvas.draw_set_transform(Vector2.ZERO)
     return true

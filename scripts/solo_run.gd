@@ -27,6 +27,13 @@ const SoloOfferRulesScript = preload("res://scripts/solo_offer_rules.gd")
 const SoloEnemyRulesScript = preload("res://scripts/solo_enemy_rules.gd")
 const SoloMaps = preload("res://scripts/solo_maps.gd")
 const MapSelect = preload("res://scripts/map_select.gd")
+const IllustratedEnemyArt = preload("res://scripts/review/illustrated_enemy_art.gd")
+var enemy_art_review := IllustratedEnemyArt.enabled()
+var illustrated_enemy_roster := PackedStringArray()
+var illustrated_enemy_wave := 0
+var illustrated_enemy_full_build := false
+var illustrated_enemy_qa: bool:
+    get: return not illustrated_enemy_roster.is_empty() or illustrated_enemy_wave > 0
 var map_select: Control
 var map_id: StringName = SoloMaps.RUIN_ALLEY
 var map_geometry
@@ -90,6 +97,10 @@ const NoUReactive := preload("res://scripts/no_u_reactive.gd")
 const NoUV4 := preload("res://scripts/vfx/no_u_v4.gd")
 var no_u_runtime: RefCounted
 var no_u_review: RefCounted
+const ENEMY_V2_PATH := "res://scripts/review/enemy_v2.gd"
+var enemy_v2_script: Script
+var enemy_v2: RefCounted
+var enemy_qa_profile: Dictionary = {}
 var no_u_vfx: RefCounted
 var no_u_qa_label: Label
 var art = ApprovedVisualsScript.new()
@@ -222,6 +233,9 @@ var pickup_feedback: Array[Dictionary] = []
 
 func _ready() -> void:
     get_window().title="CLUTCHPUNKS"
+    art.illustrated_enemies = IllustratedEnemyArt.new()
+    if OS.has_feature("enemy_v2_review") or OS.has_feature("enemy_art_review") or (OS.has_feature("editor") and "--enemy-v2-review" in OS.get_cmdline_user_args()):
+        enemy_v2_script = load(ENEMY_V2_PATH) as Script
     rng.seed = 451
     if OS.has_feature("six_to_seven_review"):
         # The existing comparison preview keeps its V2-first selection.
@@ -348,7 +362,7 @@ func _ready() -> void:
         six_to_seven_qa_label.add_theme_constant_override("outline_size", 7)
         six_to_seven_qa_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
         six_to_seven_qa_label.hide()
-    if OS.has_feature("no_u_review"):
+    if OS.has_feature("no_u_review") or enemy_art_review or enemy_v2_script != null:
         no_u_qa_label = _make_label(Vector2.ZERO, 19)
         no_u_qa_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
         no_u_qa_label.add_theme_color_override("font_color", Color("#9ff7ff"))
@@ -400,7 +414,7 @@ func _style_button(button: Button) -> void:
 
 func _show_ui() -> void:
     if no_u_qa_label != null:
-        no_u_qa_label.visible = no_u_review != null and mode in ["playing", "paused", "won", "lost", "choice"]
+        no_u_qa_label.visible = (no_u_review != null or illustrated_enemy_qa or enemy_v2 != null) and mode in ["playing", "paused", "won", "lost", "choice"]
     if six_to_seven_qa_label != null:
         six_to_seven_qa_label.visible = six_to_seven_qa and mode in ["playing", "paused", "won", "lost"]
     if combat_audio!=null:combat_audio.set_suspended(mode!="playing")
@@ -470,7 +484,8 @@ func _update_text() -> void:
     if no_u_qa_label != null and no_u_review != null and no_u_review.has_method("status_label"):
         no_u_qa_label.text = no_u_review.status_label(self)
     if no_u_qa_label != null and no_u_qa_label.visible:
-        no_u_qa_label.position = presentation.position + Vector2(0, 78)
+        var enemy_fixture := illustrated_enemy_qa or enemy_v2 != null
+        no_u_qa_label.position = presentation.position + Vector2(0, 150 if enemy_fixture else 78)
         no_u_qa_label.size.x = presentation.view.x
     if six_to_seven_qa_label != null and six_to_seven_qa_label.visible:
         six_to_seven_qa_label.position = presentation.position + Vector2(0, 78)
@@ -516,6 +531,8 @@ func _update_text() -> void:
         notice.text = "VICTORY  /  BIG HATER DEFEATED"
     elif flex_time > 0.0:
         notice.text = "%s  %.1fs" % [hero["flex"], flex_time]
+    elif enemy_v2 != null:
+        notice.text = "QA SCENARIO  /  ENEMY V2 LAB"
     else:
         notice.text = "MOUSE AIM [M]" if manual_aim else ""
     if presentation != null: presentation.refresh()
@@ -535,9 +552,25 @@ func close_map_select() -> void:
     _clear_touch()
     _show_ui()
 
-func start_selected_map(id: StringName, qa_requested: bool = false, neon_requested: bool = false, no_u_density: int = 0, no_u_treatment: int = -1, no_u_case: int = 0, present_entrance: bool = false) -> void:
+func start_selected_map(id: StringName, qa_requested: bool = false, neon_requested: bool = false, no_u_density: int = 0, no_u_treatment: int = -1, no_u_case: int = 0, present_entrance: bool = false, enemy_art_roster := PackedStringArray(), enemy_lab := false, enemy_art_wave := 0, full_build := false) -> void:
     if mode == "maps" and SoloMaps.NAMES.has(id):
+        if (enemy_lab and enemy_v2_script == null) or enemy_art_wave < 0 or enemy_art_wave > 5:
+            return
+        var art_fixture := not enemy_art_roster.is_empty() or enemy_art_wave > 0
+        if art_fixture and (not enemy_art_review or art.illustrated_enemies == null):
+            return
+        for kind in enemy_art_roster:
+            if not art.illustrated_enemies.runtime_ids.has(kind) or not SoloEnemyRulesScript.DATA.has(kind):
+                return
+        if enemy_lab or art_fixture:
+            enemy_qa_profile = profile
+            profile = profile.duplicate(true)
+        if enemy_lab:
+            enemy_v2 = enemy_v2_script.new()
         map_id = id
+        illustrated_enemy_roster = enemy_art_roster.duplicate()
+        illustrated_enemy_wave = enemy_art_wave
+        illustrated_enemy_full_build = art_fixture and full_build
         if OS.has_feature("six_to_seven_review"):
             _enable_six_to_seven_review(neon_requested)
             six_to_seven_qa_label.text = "QA RUN / SIX TO SEVEN / %s" % ("V3 NEON IMPACT" if six_to_seven_neon else "V2")
@@ -547,7 +580,7 @@ func start_selected_map(id: StringName, qa_requested: bool = false, neon_request
             if scenario != null:
                 no_u_review = scenario.new(no_u_density, neon_requested, no_u_treatment, no_u_case) if no_u_treatment >= 2 or no_u_case > 0 else scenario.new(no_u_density, neon_requested)
                 no_u_qa_label.text = no_u_review.label()
-        if not present_entrance or six_to_seven_qa or no_u_review != null:
+        if not present_entrance or six_to_seven_qa or no_u_review != null or enemy_v2 != null or illustrated_enemy_qa:
             start_run(hero_index)
         else:
             var selected: Dictionary = HEROES[hero_index]
@@ -591,7 +624,7 @@ func start_run(index: int) -> void:
     selected_card_index = -1
     run_id = Crypto.new().generate_random_bytes(16).hex_encode()
     run_metrics = {"damage": 0.0, "healing": 0.0, "protection": 0.0, "flexes": 0, "flex_damage": 0.0, "flex_prevented": 0.0, "flex_absorbed": 0.0, "flex_finishers": 0}
-    if not six_to_seven_qa and no_u_review == null:
+    if not six_to_seven_qa and no_u_review == null and enemy_v2 == null and not illustrated_enemy_qa:
         profile["selected"] = HEROES[index]["id"]
         _save_profile()
     hero = HEROES[index].duplicate(true)
@@ -668,15 +701,64 @@ func start_run(index: int) -> void:
     sigma_target = {}
     rng.seed = 451 + 17 * index
     mode = "playing"
+    if illustrated_enemy_qa:
+        _prepare_illustrated_enemy_qa()
     if six_to_seven_qa:
         _apply_card({"type": "passive", "id": "six-to-seven", "rarity": "epic", "level": 1})
         print("Six to Seven QA start: map=%s hero=%s equipped=%d" % [map_id, hero["id"], _passive_level("six-to-seven")])
     if no_u_review != null:
         no_u_vfx = no_u_review.prepare(self)
+    if enemy_v2 != null:
+        enemy_v2.setup(self)
+        no_u_qa_label.text = "QA SCENARIO · ENEMY V2 LAB"
     _show_ui()
-    combat_audio.begin_run_score(run_time)
+    if illustrated_enemy_wave > 1:
+        combat_audio.change_wave_score(wave, run_time)
+    else:
+        combat_audio.begin_run_score(run_time)
     _update_text()
     _update_camera(0.0, true)
+
+func _prepare_illustrated_enemy_qa() -> void:
+    no_u_qa_label.text = "QA SCENARIO · ENEMY ART   /   F8 TO COMPARE"
+    if illustrated_enemy_wave > 0:
+        wave = illustrated_enemy_wave
+        run_time = (wave - 1) * SoloClock.WAVE_SECONDS
+        for event: Dictionary in SoloEnemyRulesScript.EVENT_SCHEDULE:
+            if float(event["at"]) < run_time:
+                event_index += 1
+        no_u_qa_label.text = "QA SCENARIO · WAVE %d   /   F8 TO COMPARE" % wave
+    if illustrated_enemy_full_build:
+        for weapon_id: String in WEAPONS:
+            _apply_card({"type": "weapon", "id": weapon_id, "level": 1, "rarity": "common"})
+            if weapons.size() == 3:
+                break
+        for passive_id: String in ["main-character", "certified-w", "so-back", "six-to-seven", "no-u"]:
+            _apply_card({"type": "passive", "id": passive_id, "level": 1,
+                "rarity": SoloOfferRulesScript.PASSIVE_DATA[passive_id]["rarity"]})
+    _spawn_illustrated_enemy_qa()
+
+func _spawn_illustrated_enemy_qa() -> void:
+    var count := illustrated_enemy_roster.size()
+    for index in range(count):
+        var kind := illustrated_enemy_roster[index]
+        var radius := float(SoloEnemyRulesScript.DATA[kind]["radius"])
+        var bearing := -2.7 + index * minf(0.65, TAU / count)
+        var distance := 155.0 + index * 9.0
+        if kind == "ping-sniper":
+            distance += 115.0
+        for attempt in range(12):
+            var position := player_pos + Vector2.from_angle(bearing + attempt * TAU / 12.0) * distance
+            if not SoloWorldRulesScript.walkable(position, radius, map_geometry):
+                continue
+            var occupied := false
+            for placed: Dictionary in enemies:
+                if position.distance_to(placed["pos"]) < radius + float(placed["radius"]) + 16.0:
+                    occupied = true
+                    break
+            if not occupied:
+                _spawn_enemy(kind, {"pos": position})
+                break
 
 func _process(delta: float) -> void:
     if performance_probe!=null:performance_probe.begin_frame(delta)
@@ -751,12 +833,13 @@ func _advance(dt: float) -> void:
     _move_player(dt)
     if performance_probe!=null:performance_probe.add(&"player",Time.get_ticks_usec()-perf_move_player)
     if mode != "playing": return
-    var new_wave := mini(5, 1 + int(run_time / SoloClock.WAVE_SECONDS))
-    while wave < new_wave and not boss_spawned:
-        wave += 1
-        combat_audio.change_wave_score(wave, run_time)
-        _spawn_phase_crystal()
-    _spawn_logic(dt)
+    if illustrated_enemy_roster.is_empty():
+        var new_wave := mini(5, 1 + int(run_time / SoloClock.WAVE_SECONDS))
+        while wave < new_wave and not boss_spawned:
+            wave += 1
+            combat_audio.change_wave_score(wave, run_time)
+            _spawn_phase_crystal()
+        _spawn_logic(dt)
     _check_legendary_window()
     if mode == "playing" and pending_choices > 0:
         _open_choice()
@@ -1065,6 +1148,8 @@ func _move_player(dt: float) -> void:
     _update_target_lock()
 
 func _spawn_logic(dt: float) -> void:
+    if enemy_v2 != null:
+        return
     if not boss_spawned and event_index < SoloEnemyRulesScript.EVENT_SCHEDULE.size() and run_time >= float(SoloEnemyRulesScript.EVENT_SCHEDULE[event_index]["at"]):
         var event: Dictionary = SoloEnemyRulesScript.EVENT_SCHEDULE[event_index]
         _spawn_enemy(str(event["kind"]), {"telegraph": true})
@@ -1209,6 +1294,8 @@ func _cue_enemy_pose(enemy: Dictionary, impact: float, duration: float, heading:
 
 func _schedule_hazard(point: Vector2, radius: float, delay: float, active_duration: float, damage: float, shape: String = "circle", heading: Vector2 = Vector2.RIGHT, source: Dictionary = {}) -> void:
     _cue_enemy_pose(source,run_time+delay,active_duration,heading)
+    if enemy_v2 != null and not source.is_empty():
+        enemy_v2.begin(source, "hazard", run_time, run_time + delay, active_duration)
     hazard_zones.append({
         "pos":point, "radius":radius, "at":run_time + delay, "end":run_time + delay + active_duration,
         "next_tick":run_time + delay, "damage":damage, "shape":shape, "dir":heading, "source": source, "hit": false
@@ -1272,6 +1359,8 @@ func _stagger_enemy(enemy: Dictionary, amount: float) -> void:
         for hazard: Dictionary in hazard_zones.duplicate():
             if hazard.get("source", {}) == enemy and float(hazard["at"]) > run_time:
                 hazard_zones.erase(hazard)
+        if enemy_v2 != null:
+            enemy_v2.sync_stagger(enemy, run_time, hazard_zones)
 
 func _enemy_auxiliary(enemy: Dictionary, facing: Vector2) -> void:
     var kind: String = enemy["kind"]
@@ -1352,6 +1441,8 @@ func _step_enemies(dt: float) -> void:
             speed *= 1.0 - minf(0.40, float(enemy.get("slow", 0.0))) * (0.5 if bool(SoloEnemyRulesScript.DATA[kind]["boss"]) else 1.0)
         if run_time >= float(enemy.get("recover_from", INF)) and run_time < float(enemy.get("recover_until", 0.0)):
             speed = 0.0
+        if enemy_v2 != null and enemy_v2.stops_movement(enemy, run_time):
+            speed = 0.0
         if distance > float(enemy["radius"]) + 19.0:
             var destination: Vector2
             var perf_navigation: int=Time.get_ticks_usec() if perf_detail else 0
@@ -1390,6 +1481,8 @@ func _step_enemies(dt: float) -> void:
             continue
         if enemy["phase"] == "warning" and run_time >= float(enemy["attack_at"]):
             _spawn_hostile_shot(enemy)
+            if enemy_v2 != null:
+                enemy_v2.commit(enemy, run_time, 0.16)
             enemy["phase"] = ""
             enemy["next_attack"] = run_time + (6.0 if kind == "ping-sniper" else 3.0)
         elif (kind == "hater" or kind == "ping-sniper") and enemy["phase"] == "" and run_time >= float(enemy["next_attack"]):
@@ -1400,6 +1493,8 @@ func _step_enemies(dt: float) -> void:
             enemy["attack_at"] = run_time + (1.2 if kind == "ping-sniper" else 0.6)
             enemy["locked_direction"] = to_player.normalized()
             _cue_enemy_pose(enemy,float(enemy["attack_at"]),0.16,to_player.normalized())
+            if enemy_v2 != null:
+                enemy_v2.begin(enemy, "shot", run_time, float(enemy["attack_at"]), 0.16)
 
         if run_time < float(enemy["next_attack"]):
             continue
@@ -1409,9 +1504,13 @@ func _step_enemies(dt: float) -> void:
                 enemy["attack_at"] = run_time + (0.9 if kind == "ratio-ram" else 0.8)
                 enemy["locked_direction"] = to_player.normalized()
                 _cue_enemy_pose(enemy,float(enemy["attack_at"]),280.0/320.0,to_player.normalized())
+                if enemy_v2 != null:
+                    enemy_v2.begin(enemy, "charge", run_time, float(enemy["attack_at"]), 280.0 / 320.0)
             elif enemy["phase"] == "charge-warning" and run_time >= float(enemy["attack_at"]):
                 enemy["phase"] = "charging"
                 enemy["charge_until"] = run_time + 280.0 / 320.0
+                if enemy_v2 != null:
+                    enemy_v2.commit(enemy, run_time, 280.0 / 320.0)
                 var charge_count: int = int(enemy.get("charge_count", 0))
                 enemy["charge_count"] = charge_count + 1
                 enemy["next_attack"] = run_time + (5.0 if kind == "ratio-ram" else (1.7 if charge_count % 3 < 2 else 5.6))
@@ -1461,6 +1560,16 @@ func _step_enemies(dt: float) -> void:
                 _spawn_enemy("terminal", {"pos": Vector2(1050, 730) if map_geometry == null else map_geometry.EAST_TERMINAL, "telegraph": true})
         elif kind == "boss":
             var slot: int = int(enemy["attack_slot"]) % 4
+            if slot == 3 and enemy_v2 != null:
+                if not enemy.has("v2_summon_at"):
+                    enemy["v2_summon_at"] = run_time + 0.85
+                    _cue_enemy_pose(enemy, enemy["v2_summon_at"], 0.2, direction)
+                    enemy_v2.begin(enemy, "hazard", run_time, enemy["v2_summon_at"], 0.2)
+                    continue
+                if run_time < float(enemy["v2_summon_at"]):
+                    continue
+                enemy.erase("v2_summon_at")
+                enemy_v2.commit(enemy, run_time, 0.2)
             enemy["attack_slot"] = slot + 1
             var multi := 1.0 if run_time < SoloClock.BERSERK_AT else minf(3.0, 2.0 * pow(1.1, floorf((run_time - SoloClock.BERSERK_AT) / 30.0)))
             if slot == 0:
@@ -2255,7 +2364,7 @@ func _finish(won: bool) -> void:
         "xp": total_xp, "damage": run_metrics["damage"], "healing": run_metrics["healing"],
         "protection": run_metrics["protection"], "flexes": run_metrics["flexes"]
     }
-    if not six_to_seven_qa and no_u_review == null:
+    if not six_to_seven_qa and no_u_review == null and enemy_v2 == null and not illustrated_enemy_qa:
         profile = ProfileStoreScript.record(profile, result, mode)
         _save_profile()
     _show_ui()
@@ -2284,6 +2393,8 @@ func select_appearance(value: String) -> void:
     if clean_cut_skin != null: clean_cut_skin.refresh()
 
 func _save_profile() -> void:
+    if enemy_v2 != null or illustrated_enemy_qa:
+        return
     storage_available = ProfileStoreScript.save_profile(profile)
 
 func _return_to_menu() -> void:
@@ -2291,6 +2402,14 @@ func _return_to_menu() -> void:
     big_hater_presentation.reset()
     six_to_seven_qa = false
     no_u_review = null
+    illustrated_enemy_roster.clear()
+    illustrated_enemy_wave = 0
+    illustrated_enemy_full_build = false
+    enemy_v2 = null
+    if not enemy_qa_profile.is_empty():
+        _restore_profile(enemy_qa_profile)
+        enemy_qa_profile = {}
+        _apply_preferences()
     no_u_runtime = null
     no_u_vfx = null
     if six_to_seven_vfx != null: six_to_seven_vfx.clear()
@@ -2301,6 +2420,13 @@ func _return_to_menu() -> void:
     _update_text()
 
 func _unhandled_key_input(event: InputEvent) -> void:
+    if event.is_pressed() and not event.is_echo() and event.keycode == KEY_F8 and enemy_art_review and art.illustrated_enemies != null:
+        art.illustrated_enemies.stock = not art.illustrated_enemies.stock
+        if illustrated_enemy_qa:
+            var treatment := "CURRENT" if art.illustrated_enemies.stock else "CANDIDATE"
+            no_u_qa_label.text = "QA SCENARIO · ENEMY ART · %s   /   F8 TO COMPARE" % treatment
+        get_viewport().set_input_as_handled()
+        return
     if not event.pressed or event.echo:
         return
     if event.keycode in [KEY_ENTER,KEY_KP_ENTER] and mode in ["menu","heroes"]:
@@ -2673,6 +2799,8 @@ func _draw_depth_actors() -> void:
         performance_probe.animation_created(art.enemy_frame_cache.size()+art.hero_frame_cache.size()-perf_cache_size)
 
 func _draw_enemy_aim_warning(e: Dictionary) -> void:
+    if enemy_v2 != null and enemy_v2.draw_aim(self, e):
+        return
     if e["phase"] == "warning" or e["phase"] == "charge-warning":
         var locked: Vector2 = e["locked_direction"]
         _draw_hostile_path(PackedVector2Array([Vector2(e["pos"]),Vector2(e["pos"])+locked*420.0]),true)
@@ -2685,8 +2813,14 @@ func _draw_enemy_actor(e: Dictionary) -> void:
         draw_arc(e["pos"], float(e["radius"]) + 8.0, 0.0, TAU, 32, Color(0.97, 0.77, 0.37, 0.75), 3.0)
         if arrival_age < BigHaterPresentation.ENTRANCE_LENGTH:
             var lift := 0.0 if reduced else -30.0 * (1.0 - smoothstep(0.0, 0.48, arrival_age))
+            if art.illustrated_enemies != null and art.illustrated_enemies.draw_enemy(self, e, run_time, -1.0,
+                reduced, Vector2(0, lift), clampf(arrival_age / 0.88, 0.0, 1.0)):
+                return
             var frame := 0 if reduced else (4 if arrival_age < 0.44 else 5)
             art.draw_enemy(self, e, run_time, -1.0, reduced, Vector2(0, lift), frame)
+        elif art.illustrated_enemies != null and SoloEnemyRulesScript.is_event(e["kind"]):
+            art.illustrated_enemies.draw_enemy(self, e, run_time, -1.0, reduced, Vector2.ZERO,
+                clampf(1.0 - (float(e["born"]) - run_time) / 0.8, 0.0, 1.0))
         return
     var radius: float = float(e["radius"])
     var color := Color(0.89, 0.33, 0.40)
@@ -2702,7 +2836,8 @@ func _draw_enemy_actor(e: Dictionary) -> void:
         draw_arc(e["pos"], radius + 6.0, 0.0, TAU, 32, Color(0.50, 0.81, 0.98), 3.0)
     _draw_contact_shadow(e["pos"], radius)
     var reaction: Vector2=Vector2.ZERO if weapon_presentation==null else weapon_presentation.reaction(e,run_time,bool(profile["settings"]["reducedMotion"]))
-    if not art.draw_enemy(self, e, run_time, -1.0, profile["settings"]["reducedMotion"],reaction):
+    var rendered: bool = enemy_v2 != null and enemy_v2.draw_actor(self, e, reaction, reduced)
+    if not rendered and not art.draw_enemy(self, e, run_time, -1.0, reduced, reaction):
         draw_circle(e["pos"], radius, color)
     var sprite_height := maxf(52.0, radius * (2.6 if bool(SoloEnemyRulesScript.DATA[e["kind"]]["boss"]) else 3.1))
     if enemy_bar_visible(e,run_time):

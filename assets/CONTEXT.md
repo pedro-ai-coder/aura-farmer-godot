@@ -24,3 +24,5 @@ Keep candidates separate from approved immutable sources. Verify relevant manife
 - `experimental/no-u-v4/` contains a proposed built-in imagegen atlas and prompt/provenance manifest. Ordinary exports exclude the entire directory; isolated No U review staging includes it. No art approval is implied.
 
 - `./audio/big-hater-v1/SOURCE.md` records the synthesis source, rights provenance and PCM hashes for the Big Hater candidate cues.
+
+- The approved 16 runtime atlases and frame manifest are in `art-candidates/enemies/illustrated-v1/`. Both ordinary and review builds check their bytes and combat bindings.

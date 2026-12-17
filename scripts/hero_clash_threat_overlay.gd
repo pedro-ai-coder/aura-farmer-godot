@@ -195,6 +195,13 @@ func update_traces(transform: Transform2D) -> void:
     if had_traces or not traces.is_empty():queue_redraw()
 
 func enemy_bounds(enemy: Dictionary, transform: Transform2D) -> Rect2:
+    var illustrated = game.art.illustrated_enemies
+    if illustrated != null:
+        var subject: String = illustrated.active_subject(enemy["kind"])
+        if not subject.is_empty():
+            var reduced: bool = game.profile.settings.reducedMotion
+            var reaction: Vector2 = Vector2.ZERO if game.weapon_presentation == null else game.weapon_presentation.reaction(enemy, game.run_time, reduced)
+            return transform * illustrated.actor_bounds(subject, enemy, game.run_time, reduced, reaction)
     # Same trimmed frame, pivot, pose flip and hurt stretch as draw_enemy().
     var kind: String=game.art.enemy_visual_kind(enemy,game.run_time)
     if kind=="terminal":

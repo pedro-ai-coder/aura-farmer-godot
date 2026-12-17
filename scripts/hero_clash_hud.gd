@@ -73,7 +73,7 @@ func _init(owner_skin) -> void:
     boss_fill=Meter.new();skin.add_child(boss_fill);boss_fill.install(texture("hp-fill"))
     skin.move_child(boss_fill,skin.boss_text.get_index())
     skin.hud_nodes.append_array([strip,weapon_group,passive_group,ability_plate,shield_mark,boss_fill])
-    boss_portrait=skin.image(skin);boss_portrait.texture=game.art.enemy_frame("boss",0)
+    boss_portrait=skin.image(skin)
     boss_hp=skin.label(skin);wave_clock=skin.label(skin)
     skin.hud_nodes.append_array([boss_portrait,boss_hp,wave_clock])
     max_level_plate=skin.image(skin);max_level_plate.texture=texture("wave-frame")
@@ -314,6 +314,9 @@ func sync_data() -> void:
     for enemy: Dictionary in game.enemies:
         if enemy["kind"]=="boss" or game.SoloEnemyRulesScript.is_event(str(enemy["kind"])):
             if float(enemy["hp"])>0:boss=enemy
+    var portrait: Texture2D = game.art.encounter_portrait(boss, game.run_time)
+    if boss_portrait.texture != portrait:
+        boss_portrait.texture = portrait
     var key: String=str([skin.ui.revision,game.hero.get("id"),game.hero_appearance,game.hp,game.max_hp,game.shield,game.level,int(game.xp),int(game.run_time),game.wave,int(game.aura),int(game.flex_time*10),int(game.flex_lock*10),game.flex_button.disabled,skin.state(game.flex_button),game.profile["settings"].get("reducedMotion",false),game.legendary_spent,boss.get("id",-1),boss.get("hp",0),boss.get("max",0),inventory])
     if data_key==key:return
     data_key=key;data_count+=1
@@ -348,7 +351,6 @@ func sync_data() -> void:
     if not boss.is_empty():
         skin.warning.add_theme_color_override("font_color",GOLD if game.run_time>=game.SoloClock.BERSERK_AT else PAPER)
         skin.boss_text.text=str(game.SoloEnemyRulesScript.DATA[boss["kind"]].name).to_upper()
-        boss_portrait.texture=game.art.enemy_frame(game.art.enemy_visual_kind(boss,game.run_time),0)
         # Introduce newly arrived threats, but never hide the active Berserk phase.
         if game.run_time-float(boss.get("born",0))<2.0 and game.run_time<game.SoloClock.BERSERK_AT:
             skin.warning.text="THREAT ARRIVING"
