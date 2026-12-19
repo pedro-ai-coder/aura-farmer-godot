@@ -19,6 +19,7 @@ var grades: Dictionary={}
 var gesture_cursor:=0
 var impact_cursor:=0
 var emitted_contacts:=0
+var style
 var audio_feedback
 var cap_atlas: Texture2D
 var cap_region:=Rect2()
@@ -66,13 +67,16 @@ func synchronize(areas: Array, shots: Array, clock: float) -> void:
             continue
         if audio_feedback!=null and not bool(event.get("audio_started",false)) and clock>=float(model["at"]) and (event["shot"] or bool(model.get("impact_shown",false))):
             event["audio_started"]=true
-            audio_feedback.fire(str(event["id"]),clock)
+            if style != null: audio_feedback.play_event("fire_"+event.id,clock)
+            else: audio_feedback.fire(str(event["id"]),clock)
 
 func contact(id: String, enemy: Dictionary, point: Vector2, direction: Vector2, hp_before: float, shield_before: float, clock: float, weight: float=1.0) -> void:
     var hp_changed:=float(enemy["hp"])<hp_before
     var shield_changed:=float(enemy.get("shield",0.0))<shield_before
     if not hp_changed and not shield_changed:return
-    if audio_feedback!=null:audio_feedback.contact(not hp_changed,clock)
+    if audio_feedback!=null:
+        if style != null and hp_changed: audio_feedback.play_event("hit_"+id,clock,2)
+        else: audio_feedback.contact(not hp_changed,clock)
     var slot:=impact_cursor;var event: Dictionary=impacts[slot]
     var old_id: int=event["enemy"]
     if reactions.get(old_id,-1)==slot:reactions.erase(old_id)
@@ -141,6 +145,7 @@ static func prop(canvas: CanvasItem, id: String, grip: Vector2, size: Vector2, a
     canvas.draw_set_transform(Vector2.ZERO)
 
 func draw_projectiles(canvas: CanvasItem, shots: Array, clock: float, reduced: bool) -> void:
+    if style != null: style.prune(shots)
     for shot: Dictionary in shots:
         if clock<float(shot["at"]):continue
         var point: Vector2=shot["pos"]+Vector2(0,-24)
@@ -148,6 +153,9 @@ func draw_projectiles(canvas: CanvasItem, shots: Array, clock: float, reduced: b
         var angle:=direction.angle()
         var cap: bool=shot["id"]=="no-cap"
         canvas.draw_line(point-direction*(18.0 if cap else 24.0),point,Color(TEAL,0.55),2.0)
+        if style != null:
+            style.projectile(canvas,shot,point,direction,clock,reduced)
+            continue
         if cap:
             var bank:=0.0 if reduced else sin(clock*22.0)*0.18
             if cap_atlas!=null:
@@ -177,6 +185,9 @@ func draw_ground(canvas: CanvasItem, pending: Array, clock: float, reduced: bool
             if half<PI and not warning:
                 canvas.draw_line(center,center+facing.rotated(-half)*radius,Color(color,0.20*fade),1.0)
                 canvas.draw_line(center,center+facing.rotated(half)*radius,Color(color,0.20*fade),1.0)
+        if style != null and area.shape != "line":
+            style.area(canvas,area,age,fade,reduced)
+            continue
         if area["id"]=="brainrot-feed":
             sprite(canvas,Art.TEXTURES["brainrot-feed"],center+Vector2(0,-16),Vector2(26,32),0,Color(1,1,1,fade))
             if not warning:
@@ -261,6 +272,9 @@ func draw_impacts(canvas: CanvasItem, clock: float, reduced: bool) -> void:
         var fade:=clampf(1.0-age/0.18,0,1)
         if event["blocked"]:
             canvas.draw_arc(point,10,0,TAU,16,Color("4ea3ff",fade),2.5);continue
+        if style != null:
+            style.contact(canvas,event,fade,reduced)
+            continue
         var cell:=0 if id in ["no-cap","ban-hammer","chad-hands"] else 1 if id in ["ratio-blaster","keyboard-warrior","touch-grass"] else 2
         var extent:=(30.0 if id in ["ban-hammer","chad-hands"] else 23.0)*float(event["weight"])
         if not reduced:extent*=1.0+0.18*sin(clampf(age/0.18,0,1)*PI)

@@ -366,7 +366,12 @@ func sync_data() -> void:
     var progress: float=1.0 if active_flex or ready else 0.0 if recovering or current=="disabled" else game.aura/100.0
     skin.aura_arc.show_state(progress,current,skin.state(game.flex_button) in ["pressed","focus","hover"],bool(game.profile["settings"].get("reducedMotion",false)))
     skin.aura_arc.set_identity(str(game.hero["id"]))
-    skin.flex_title.add_theme_color_override("font_color",GOLD if ready else PAPER)
+    if game.signature != null:
+        skin.flex_title.text = game.signature.hud(game) if active_flex else "FLEX"
+        skin.flex_title.add_theme_color_override("font_color",game.signature.COLORS[game.hero.id] if active_flex or ready else PAPER)
+    else:
+        skin.flex_title.text = "FLEX"
+        skin.flex_title.add_theme_color_override("font_color",GOLD if ready else PAPER)
     skin.flex_status.text="READY" if ready else "ACTIVE %.1fs" % game.flex_time if active_flex else "LOCK %.0fs" % game.flex_lock if recovering else "AURA %d%%" % int(game.aura)
     skin.flex_status.add_theme_color_override("font_color",GOLD if ready else Color("6ff3df") if active_flex else PAPER)
     skin.fit_line(skin.flex_status,17)

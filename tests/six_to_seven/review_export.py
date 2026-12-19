@@ -13,7 +13,7 @@ NO_U_RESOURCES = ("scripts/review/no_u_scenario.gd", "scripts/vfx/no_u_counter_p
                   "scripts/review/no_u_reverse_scenario.gd", "scripts/vfx/no_u_reverse_impact.gd", "scripts/vfx/no_u_reverse_impact_v3.gd", "scripts/vfx/no_u_reverse_impact_v4.gd")
 
 
-def stage(destination: Path, target: str, no_u: bool = False) -> None:
+def stage(destination: Path, target: str, no_u: bool = False, combat: bool = False) -> None:
     if destination == ROOT or ROOT in destination.parents:
         raise ValueError("Stage the export in a fresh folder outside this checkout")
     destination.mkdir(parents=True, exist_ok=False)
@@ -21,13 +21,15 @@ def stage(destination: Path, target: str, no_u: bool = False) -> None:
         shutil.copytree(ROOT / name, destination / name, ignore=shutil.ignore_patterns(
             "__pycache__", "performance_probe.gd*", "performance.js"))
     project = (ROOT / "project.godot").read_text(encoding="utf-8")
-    review_name = "No U Review" if no_u else "Six to Seven Review"
+    review_name = "Combat Review" if combat else "No U Review" if no_u else "Six to Seven Review"
     project = re.sub(r"(?m)^config/name=.*$", f'config/name="CLUTCHPUNKS {review_name}"', project)
     (destination / "project.godot").write_text(project, encoding="utf-8")
     presets = (ROOT / "export_presets.cfg").read_text(encoding="utf-8")
     preset = presets.split("[preset.1]", 1)[0]
-    feature = "no_u_review" if no_u else "six_to_seven_review"
+    feature = "combat_review" if combat else "no_u_review" if no_u else "six_to_seven_review"
     preset = preset.replace('custom_features=""', f'custom_features="{feature}"')
+    if combat:
+        preset = preset.replace("scripts/review/combat_v1/*,assets/experimental/passive-batch-01/*,", "")
     if no_u:
         preset = preset.replace(",assets/experimental/no-u-v4/*", "")
         for name in NO_U_RESOURCES:
@@ -47,7 +49,7 @@ codesign/enable=false
     (destination / "build").mkdir()
 
 
-def verify(path: Path, included: bool, no_u: bool = False, passive_lab: bool = False) -> None:
+def verify(path: Path, included: bool, no_u: bool = False, passive_lab: bool = False, combat: bool = False) -> None:
     sys.path.insert(0, str(ROOT / "scripts"))
     from check_icon_pack import directory
 
@@ -56,6 +58,9 @@ def verify(path: Path, included: bool, no_u: bool = False, passive_lab: bool = F
         if name.startswith("tests/") or (name.startswith("qa/") and not
             (passive_lab and name.startswith("qa/passive_vfx_lab/"))):
             raise ValueError(f"Unexpected QA resource in gameplay pack: {name}")
+    for prefix in ("scripts/review/combat_v1/", "assets/experimental/passive-batch-01/"):
+        if any(name.startswith(prefix) for name in entries) != combat:
+            raise ValueError(f"Incorrect combat review packaging for {prefix}")
     artwork = [name for name in entries if name.startswith("assets/experimental/no-u-v4/")]
     if bool(artwork) != no_u:
         raise ValueError(f"Unexpected V4 artwork packaging: {artwork!r}")
@@ -84,8 +89,9 @@ if __name__ == "__main__":
     parser.add_argument("--review", action="store_true")
     parser.add_argument("--no-u", action="store_true")
     parser.add_argument("--passive-lab", action="store_true")
+    parser.add_argument("--combat", action="store_true")
     args = parser.parse_args()
     if args.stage:
-        stage(args.stage.resolve(), args.target, args.no_u)
+        stage(args.stage.resolve(), args.target, args.no_u, args.combat)
     else:
-        verify(args.verify.resolve(), args.review or args.no_u, args.no_u, args.passive_lab)
+        verify(args.verify.resolve(), args.review or args.no_u, args.no_u, args.passive_lab, args.combat)

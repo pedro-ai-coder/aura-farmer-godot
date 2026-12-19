@@ -71,6 +71,11 @@ func draw(canvas: CanvasItem, position: Vector2, hero_id: String, appearance: St
             offset.x = sin(elapsed*65.0)*1.4
         elif phase.begins_with("flex"):
             offset.y = -absf(sin(float(context.get("flex_age",0.0))*8.0))*1.5
+    if context.has("combat_cell") and phase not in ["defeat","hurt"]:
+        index = context.combat_cell
+        offset = Vector2.ZERO
+        scale = context.get("combat_scale",Vector2.ONE)
+        rotation = context.get("combat_lean",0.0)
     var factor := float(entry["world_scale"])
     canvas.draw_set_transform(position+offset,rotation,scale)
     var source := Rect2(index%4*384,int(index/4)*352,384,352)

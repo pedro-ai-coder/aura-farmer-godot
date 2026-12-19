@@ -22,6 +22,7 @@ var enemy_gallery: Control
 var enemy_atlas_button: Button
 var enemy_qa_button: Button
 var enemy_lab_button: Button
+var combat_controls
 const NO_U_CASES := ["LIVE COMBAT", "HP HIT", "SHIELD ONLY", "SIMULTANEOUS", "RECHARGE", "FATAL", "ENVIRONMENT"]
 var no_u_treatment := 3
 const NO_U_TREATMENTS := ["A / BASELINE", "B / COUNTER-PULSE V1", "C / REVERSE IMPACT V3", "D / REVERSE IMPACT V4"]
@@ -40,7 +41,10 @@ func install(owner_game) -> void:
         choices[id].toggle_mode = true
     back = _button("BACK", game.close_map_select)
     start = _button("START RUN", _start_run, true)
-    if OS.has_feature("six_to_seven_review"):
+    if game.combat_review():
+        combat_controls = load(game.COMBAT_ROOT+"lab.gd").new()
+        combat_controls.install(game,self)
+    elif OS.has_feature("six_to_seven_review"):
         qa = _button("QA: SIX → SEVEN OFF", func(): pass)
         qa.toggle_mode = true
         qa.toggled.connect(func(enabled: bool):
@@ -145,6 +149,7 @@ func _select(id: StringName) -> void:
         button.text = ("%s  ✓" if active else "%s") % Maps.NAMES[map_id]
         button.add_theme_stylebox_override("pressed", Neon.box(Neon.LIME, Neon.LIME, 2))
     start.disabled = selected.is_empty()
+    if combat_controls != null: combat_controls.controls[4].disabled = start.disabled
     if enemy_qa_button != null:
         enemy_qa_button.disabled = start.disabled
     if enemy_lab_button != null:
@@ -184,6 +189,7 @@ func refresh(offset: Vector2, extent: Vector2) -> void:
     var qa_height := (112 if contract_button != null else 60) if qa != null else (60 if enemy_atlas_button != null else 0)
     if enemy_lab_button != null:
         qa_height += 56
+    if combat_controls != null: qa_height = 110
     var preview_height := clampf(size.y - 250 - qa_height, 0, card_width * 0.75)
     var center := size * 0.5
     var top := center.y - (preview_height + 190 + qa_height) * 0.5
@@ -220,6 +226,7 @@ func refresh(offset: Vector2, extent: Vector2) -> void:
     if contract_button != null:
         contract_button.position = Vector2(left, bottom + 187)
         contract_button.size = Vector2(card_width * 2 + 20, 44)
+    if combat_controls != null: combat_controls.refresh(left,bottom+135,card_width)
     if entering:
         choices[Maps.RUIN_ALLEY].grab_focus()
     queue_redraw()
