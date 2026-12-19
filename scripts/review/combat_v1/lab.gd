@@ -1,6 +1,7 @@
 extends RefCounted
 ## Only the review export and explicit editor tests can load these fixtures.
 ## The existing map screen owns the controls; ordinary Start Run bypasses them.
+const Neon = preload("res://scripts/neon_arcade.gd")
 const World = preload("res://scripts/solo_world_rules.gd")
 const Enemies = preload("res://scripts/solo_enemy_rules.gd")
 const PRIORITY := ["absolute-cinema","w-squad","aura-viral","big-chad","so-back","too-sigma",
@@ -12,12 +13,16 @@ var passive := ""
 var controls: Array[Button] = []
 var roles: Array[String] = []
 var options: Array[String] = []
+var previous_aim := false
+var previous_point := Vector2.ZERO
 var role := ""
 var origin := 0.0
 var step := 0
 var game
 var panel
 var lab_label: Label
+var quick: Array[Button] = []
+const SHORTCUTS := [KEY_R,KEY_C,KEY_U,KEY_T,KEY_F]
 
 func install(owner, menu) -> void:
     game = owner
@@ -31,7 +36,24 @@ func install(owner, menu) -> void:
     lab_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     lab_label.add_theme_color_override("font_color",Color("9ff7ff"))
     lab_label.add_theme_constant_override("outline_size",5)
+    for code in SHORTCUTS:
+        var button: Button = game._make_button("",Vector2.ZERO,Vector2(108,34))
+        button.focus_mode = Control.FOCUS_NONE
+        button.add_theme_font_override("font",Neon.Base.DISPLAY)
+        button.add_theme_font_size_override("font_size",13)
+        for state in ["normal","hover","pressed"]:
+            var box := Neon.box(Color(Neon.INK,0.88),Neon.MAGENTA if state != "normal" else Color("9587ac"))
+            box.set_content_margin_all(2)
+            button.add_theme_stylebox_override(state,box)
+        button.add_theme_color_override("font_color",Neon.WHITE)
+        button.add_theme_color_override("font_hover_color",Neon.LIME)
+        button.pressed.connect(key.bind(code))
+        quick.append(button)
+    close()
+
+func close() -> void:
     lab_label.hide()
+    for button in quick: button.hide()
 
 func refresh(left: float, top: float, width: float) -> void:
     var hero: Dictionary = game.HEROES[game.hero_index]
@@ -80,11 +102,19 @@ func _compare() -> void:
 
 func _launch() -> void:
     if game.mode != "maps" or panel.selected.is_empty() or not game.combat_review(): return
+    previous_aim = game.manual_aim
+    previous_point = game.aim_point
+    game.manual_aim = false
     game.enemy_qa_profile = game.profile
     game.profile = game.profile.duplicate(true)
     game.combat_lab = self
     game.map_id = panel.selected
     game.start_run(game.hero_index)
+
+func leave() -> void:
+    close()
+    game.manual_aim = previous_aim
+    game.aim_point = previous_point
 
 func prepare() -> void:
     var ids := [] if passive == "" else [passive]
@@ -111,8 +141,10 @@ func prepare() -> void:
         var kind := "beta" if i%3==0 else "npc"
         var radius: float = Enemies.DATA[kind].radius
         var distance := 77.0 if i==0 else 88.0+6*i if i<6 else 154.0+34*(i%3)
+        if role == "ranged" and not dense: distance = 190+18*i
         for attempt in 12:
-            var point: Vector2 = game.player_pos+Vector2.DOWN.rotated(i*2.4+attempt*0.28)*distance
+            var axis := Vector2.RIGHT if role == "ranged" and not dense else Vector2.DOWN
+            var point: Vector2 = game.player_pos+axis.rotated(i*2.4+attempt*0.28)*distance
             if World.walkable(point,radius,game.map_geometry) and World.clear_line(game.player_pos,point,game.map_geometry):
                 game._spawn_enemy(kind,{"pos":point,"add":true})
                 var enemy: Dictionary = game.enemies.back()
@@ -137,21 +169,35 @@ func tick_inputs() -> void:
         if role == "tank": game._deal_damage_to_player(game.max_hp*0.12)
 
 func status() -> void:
-    lab_label.visible = game.mode == "playing"
-    lab_label.position = game.presentation.position+Vector2(0,104)
-    lab_label.size.x = game.presentation.view.x
-    lab_label.text = "LAB   /   %s   ·   %s   ·   E FLEX   R RESET   B COMPARE   M AUDIO   T MOTION   L SETUP" % [
-        "CANDIDATE" if candidate else "BASELINE","DENSE" if dense else "NORMAL"]
+    if game.mode != "playing":
+        close()
+        return
+    var view: Vector2 = game.presentation.view
+    var start: Vector2 = game.presentation.position+Vector2(view.x*0.5,74)
+    lab_label.show()
+    lab_label.position = start+Vector2(-150,0)
+    lab_label.size.x = 300
+    lab_label.text = "LAB   /   %s   /   %s" % ["CANDIDATE" if candidate else "BASELINE","DENSE" if dense else "NORMAL"]
+    var labels := ["R  RESET","C  SWAP","U  SOUND" if game.profile.settings.sound else "U  MUTED",
+        "T  REDUCED" if game.profile.settings.reducedMotion else "T  MOTION","F  SETUP"]
+    var w := minf(110,(view.x-12)/5.0)
+    for i in quick.size():
+        quick[i].show()
+        quick[i].add_theme_font_size_override("font_size",clampi(int(w/8),10,13))
+        quick[i].position = start+Vector2((i-2.5)*w,23)
+        quick[i].size = Vector2(w-4,34)
+        quick[i].text = labels[i]
 
 func key(code: int) -> bool:
+    if game.combat_lab != self or game.mode not in ["playing","won","lost","paused"]: return false
     match code:
         KEY_R: game.start_run(game.hero_index)
-        KEY_B:
+        KEY_C:
             _compare()
             game.start_run(game.hero_index)
-        KEY_M: game._toggle_sound()
+        KEY_U: game._toggle_sound()
         KEY_T: game._toggle_motion()
-        KEY_L:
+        KEY_F:
             var selected: int = game.hero_index
             var appearance: String = game.hero_appearance
             game._return_to_menu()

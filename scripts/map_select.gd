@@ -174,6 +174,9 @@ func _update_focus_order() -> void:
     buttons.append(back)
     if not start.disabled:
         buttons.append(start)
+    if combat_controls != null:
+        for control in combat_controls.controls:
+            if not control.disabled: buttons.append(control)
     for i in range(buttons.size()):
         buttons[i].focus_next = buttons[(i + 1) % buttons.size()].get_path()
         buttons[i].focus_previous = buttons[posmod(i - 1, buttons.size())].get_path()

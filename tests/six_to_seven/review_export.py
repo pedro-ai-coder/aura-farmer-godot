@@ -1,5 +1,7 @@
 """Stage a local Windows or Web review export with the game's original entry scene."""
 import argparse
+import hashlib
+import json
 from pathlib import Path
 import re
 import shutil
@@ -20,6 +22,11 @@ def stage(destination: Path, target: str, no_u: bool = False, combat: bool = Fal
     for name in ("scripts", "assets", "scenes", "web"):
         shutil.copytree(ROOT / name, destination / name, ignore=shutil.ignore_patterns(
             "__pycache__", "performance_probe.gd*", "performance.js"))
+    if combat:
+        manifest = json.loads((ROOT / "assets/experimental/combat-v1/manifest.json").read_text())
+        for name, digest in manifest["sha256"].items():
+            if hashlib.sha256((destination / name).read_bytes()).hexdigest() != digest:
+                raise ValueError(f"Combat review input differs from manifest: {name}")
     project = (ROOT / "project.godot").read_text(encoding="utf-8")
     review_name = "Combat Review" if combat else "No U Review" if no_u else "Six to Seven Review"
     project = re.sub(r"(?m)^config/name=.*$", f'config/name="CLUTCHPUNKS {review_name}"', project)
@@ -29,7 +36,7 @@ def stage(destination: Path, target: str, no_u: bool = False, combat: bool = Fal
     feature = "combat_review" if combat else "no_u_review" if no_u else "six_to_seven_review"
     preset = preset.replace('custom_features=""', f'custom_features="{feature}"')
     if combat:
-        preset = preset.replace("scripts/review/combat_v1/*,assets/experimental/passive-batch-01/*,", "")
+        preset = preset.replace("scripts/review/combat_v1/*,assets/experimental/combat-v1/*,assets/experimental/passive-batch-01/*,", "")
     if no_u:
         preset = preset.replace(",assets/experimental/no-u-v4/*", "")
         for name in NO_U_RESOURCES:
@@ -58,9 +65,16 @@ def verify(path: Path, included: bool, no_u: bool = False, passive_lab: bool = F
         if name.startswith("tests/") or (name.startswith("qa/") and not
             (passive_lab and name.startswith("qa/passive_vfx_lab/"))):
             raise ValueError(f"Unexpected QA resource in gameplay pack: {name}")
-    for prefix in ("scripts/review/combat_v1/", "assets/experimental/passive-batch-01/"):
+    for prefix in ("scripts/review/combat_v1/", "assets/experimental/combat-v1/", "assets/experimental/passive-batch-01/"):
         if any(name.startswith(prefix) for name in entries) != combat:
             raise ValueError(f"Incorrect combat review packaging for {prefix}")
+    if combat:
+        manifest = json.loads((ROOT / "assets/experimental/combat-v1/manifest.json").read_text())
+        for name in manifest["sha256"]:
+            if name.endswith((".png", ".svg")) and name + ".import" not in entries:
+                raise ValueError(f"Missing combat art in review pack: {name}")
+            if name.endswith(".gd") and name + "c" not in entries:
+                raise ValueError(f"Missing combat script in review pack: {name}")
     artwork = [name for name in entries if name.startswith("assets/experimental/no-u-v4/")]
     if bool(artwork) != no_u:
         raise ValueError(f"Unexpected V4 artwork packaging: {artwork!r}")
@@ -94,4 +108,4 @@ if __name__ == "__main__":
     if args.stage:
         stage(args.stage.resolve(), args.target, args.no_u, args.combat)
     else:
-        verify(args.verify.resolve(), args.review or args.no_u, args.no_u, args.passive_lab, args.combat)
+        verify(args.verify.resolve(), args.review or args.no_u or args.combat, args.no_u, args.passive_lab, args.combat)

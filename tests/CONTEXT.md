@@ -59,3 +59,5 @@ The accepted Neon production continuation updates legacy illustrated-card/feedba
 - `./test_hero_entrance.gd` covers twelve handoff combinations. `./capture_hero_entrance.gd` records the production Garage and map-picker route.
 
 - `test_illustrated_enemy_review.gd` checks native pose playback and combat binding. `test_enemy_v2.gd` verifies the separate historical Lab. Web staging reuses `passive_vfx_lab/prepare_web_preview.py`.
+
+[Combat Identity](test_combat_identity.gd) checks isolated fixtures, six Flex identities, passive and weapon selections and frame parity. The existing [review export](six_to_seven/review_export.py) stages and verifies the opt-in pack separately.

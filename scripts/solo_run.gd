@@ -496,6 +496,7 @@ func _show_ui() -> void:
     if presentation != null: presentation.refresh(true)
     if clean_cut_skin != null: clean_cut_skin.refresh()
 
+    if combat_lab != null: combat_lab.status()
     if map_select != null:
         map_select.refresh(presentation.position, presentation.view)
 
@@ -2435,7 +2436,7 @@ func _save_profile() -> void:
 
 func _return_to_menu() -> void:
     if combat_lab != null:
-        combat_lab.lab_label.hide()
+        combat_lab.leave()
         combat_lab = null
     combat_audio.reset()
     big_hater_presentation.reset()

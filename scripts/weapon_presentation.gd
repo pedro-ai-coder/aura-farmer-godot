@@ -56,6 +56,7 @@ func queued(model: Dictionary, clock: float, weapons: Array, shot: bool) -> void
     grades[event["id"]]=1.0+0.04*clampi(int(event["level"])-1,0,3)+(0.08 if event["legendary"] else 0.0)
 
 func synchronize(areas: Array, shots: Array, clock: float) -> void:
+    if style != null: style.prune(shots)
     # Cancellation (e.g. encounter transition) cannot become a cosmetic attack.
     for event in gestures:
         if clock>float(event["until"]):continue
@@ -145,7 +146,6 @@ static func prop(canvas: CanvasItem, id: String, grip: Vector2, size: Vector2, a
     canvas.draw_set_transform(Vector2.ZERO)
 
 func draw_projectiles(canvas: CanvasItem, shots: Array, clock: float, reduced: bool) -> void:
-    if style != null: style.prune(shots)
     for shot: Dictionary in shots:
         if clock<float(shot["at"]):continue
         var point: Vector2=shot["pos"]+Vector2(0,-24)

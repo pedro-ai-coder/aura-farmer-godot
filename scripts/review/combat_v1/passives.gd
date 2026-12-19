@@ -12,6 +12,7 @@ const Ink = preload("ink.gd")
 var cinema_at := -INF
 var heal_at := -INF
 var grant_at := -INF
+var grant_source := ""
 var block_at := -INF
 var viral_at := -INF
 
@@ -46,9 +47,10 @@ func shield_granted(game, source: String, amount: float, duration: float) -> voi
     if amount <= 0: return
     if source in ["cope-shield","so-back"]:
         grant_at = game.run_time
+        grant_source = source
     if source not in ["big-chad","too-sigma","cope-shield","so-back"]: return
     shields[source] = {"remaining":amount,"until":game.run_time+duration}
-    if source != "so-back": _event(game,source,"shield",amount)
+    if source in ["big-chad","too-sigma"]: _event(game,source,"shield",amount)
 
 func healed(game, source: String, effective: float) -> void:
     super.healed(game,source,effective)
@@ -63,6 +65,7 @@ func absorbed(game, amount: float) -> void:
     if amount <= 0.0: return
     for id: String in shields:
         var remaining: float = game.weapon_shields.get(id,{}).get("remaining",0.0)
+        if game.run_time >= float(shields[id].until): continue
         var consumed: float = maxf(0.0,float(shields[id].remaining)-remaining)
         if consumed > 0.0:
             block_at = game.run_time
@@ -124,6 +127,13 @@ func draw_ground(canvas, game) -> void:
         var age: float = now-float(effect.at)
         if effect.id == "absolute-cinema" and game.flex_time <= 0: continue
         if effect.kind == "shield" and game.weapon_shields.get(effect.id,{}).get("remaining",0.0) <= 0: continue
+        if effect.kind == "end":
+            # Broken edge, never draw a whole shield after it expires.
+            for side in [-1,1]:
+                var q: Vector2 = game.player_pos+Vector2(36*side,-21)
+                var fade_out := 1.0-smoothstep(0.0,0.28,age)
+                canvas.draw_line(q,q+Vector2(6*side,13),Color(Ink.ICE,fade_out),3)
+            continue
         var timing: Array = TIMING[effect.id]
         var life: float = timing[1]
         if age < 0.0 or age >= life: continue
@@ -154,9 +164,6 @@ func draw_ground(canvas, game) -> void:
             extent *= 0.66
             point += Vector2(23,-12)
             fade *= 0.85
-        elif effect.kind == "end":
-            extent *= 0.80
-            fade *= 0.36
         var scale := 1.0 if reduced else lerpf(0.42,1.05,punch)*(1.0+0.07*smoothstep(0.20,life,age))
         if effect.id == "w-squad" and not reduced:
             extent.y *= lerpf(0.76,1.0,punch)
@@ -171,7 +178,7 @@ func _accents(g) -> void:
     var still: bool = g.profile.settings.reducedMotion
     if now-block_at < 0.20:
         for i in 3: Ink.spark(g,p+Vector2(-28+28*i,-17-9*(i%2)),0.85,22,Ink.ICE)
-    elif now-grant_at < 0.36 and g.shield > 0:
+    elif now-grant_at < 0.36 and g.weapon_shields.get(grant_source,{}).get("remaining",0.0) > 0:
         for s in [-1,1]:
             var a := p+Vector2(s*33,-32)
             g.draw_polyline([a+Vector2(-7*s,-16),a+Vector2(6*s,-12),a+Vector2(4*s,8),a+Vector2(-5*s,16)],Ink.ICE,5,true)
@@ -182,10 +189,11 @@ func _accents(g) -> void:
             for d in [Vector2.RIGHT,Vector2.DOWN]:
                 g.draw_line(a-d*6,a+d*6,Color("65ffa6"),5)
     if g.cook_stacks > 0 and now < g.cook_expires and g._passive_level("let-him-cook") > 0:
+        var heat := clampf((g.cook_expires-now)/0.42,0.0,1.0)
         for i in g.cook_stacks:
             var a := p+Vector2(-18+i*9,8)
             var h := 10 if g.cook_stacks >= 5 else 7 if g.cook_stacks >= 3 else 4
-            Ink.shape(g,[a+Vector2(-4,1),a+Vector2(1,-h),a+Vector2(4,1),a+Vector2(0,4)],Ink.FIRE if h < 10 else Ink.GOLD,3)
+            Ink.shape(g,[a+Vector2(-4,1),a+Vector2(1,-h),a+Vector2(4,1),a+Vector2(0,4)],Color(Ink.FIRE if h < 10 else Ink.GOLD,heat),3)
     var wifi: bool = now < g.passive_timers.get("wifi_until",0.0)
     var viral: bool = now < g.passive_timers.get("viral_until",0.0)
     if not wifi and not viral: return
