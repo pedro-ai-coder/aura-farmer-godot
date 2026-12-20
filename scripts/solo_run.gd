@@ -100,7 +100,7 @@ func _configure_combat() -> void:
     if not combat_review(): return
     signature = load(IDENTITY_ROOT+"signature.gd").new()
     if weapon_presentation != null:
-        weapon_presentation.style = load(IDENTITY_ROOT+"weapons.gd").new()
+        weapon_presentation.style = load(COMBAT_ROOT+"accents.gd").new()
     if passive_feedback != null and not passive_feedback.has_method("emitted"):
         passive_feedback = load(IDENTITY_ROOT+"passives.gd").new()
         passive_feedback.install(self)
@@ -934,6 +934,7 @@ func _combat_cue(kind: String, point: Vector2, direction: Vector2 = Vector2.RIGH
 func _tick_passives(dt: float) -> void:
     # All passive clocks advance only inside _advance while the run is playing.
     if _passive_level("w-wifi") > 0 and not enemies.is_empty() and run_time >= float(passive_timers.get("wifi_next", 12.0)):
+        if combat_lab != null: combat_lab.proc("Wi-Fi")
         passive_timers["wifi_next"] = run_time + 12.0
         passive_timers["wifi_until"] = run_time + 4.0
         passive_timers["wifi_center"] = player_pos
@@ -977,17 +978,20 @@ func _primary_activation(target: Vector2) -> void:
     var feedback_cook: int=cook_stacks if run_time<cook_expires else 0
     var feedback_six: int=int(passive_timers.get("six_counter",0))
     primary_hits += 1
+    if combat_v2 != null: combat_v2.successful(self)
     for timestamp: float in primary_aura_times.duplicate():
         if run_time - timestamp >= 1.0: primary_aura_times.erase(timestamp)
     if flex_time <= 0.0 and primary_aura_times.size() < 2:
         aura = minf(100.0, aura + 1.0)
         primary_aura_times.append(run_time)
     if _passive_level("let-him-cook") > 0:
+        if combat_lab != null: combat_lab.proc("Cook")
         cook_stacks = mini(5, (cook_stacks if run_time < cook_expires else 0) + 1)
         cook_expires = run_time + 3.0
     if _passive_level("homie-check") > 0 and run_time >= float(passive_timers.get("homie_ready", 0.0)):
         var homie_count: int = int(passive_timers.get("homie_count", 0)) + 1
         if homie_count >= 8:
+            if combat_lab != null: combat_lab.proc("Homie")
             homie_count = 0
             passive_timers["homie_ready"] = run_time + 6.0
             var healed: float = max_hp * (0.02 + 0.01 * float(_passive_level("homie-check")))
@@ -996,6 +1000,7 @@ func _primary_activation(target: Vector2) -> void:
     if _passive_level("six-to-seven") > 0 and run_time >= float(passive_timers.get("six_ready", 0.0)):
         var sixth_count: int = int(passive_timers.get("six_counter", 0)) + 1
         if sixth_count >= 7:
+            if combat_lab != null: combat_lab.proc("Six")
             sixth_count = 0
             passive_timers["six_ready"] = run_time + 2.0
             var amount: float = _base_power() * (0.35 + 0.15 * float(_passive_level("six-to-seven") - 1))
@@ -1130,7 +1135,10 @@ func _weapon_hit(enemy: Dictionary, damage: float, primary: bool, activation: Di
         sigma_target = _nearest_target(600.0)
         if signature != null: signature.lock(self)
     var qualifies: bool = primary and hero["id"] == "sigma" and flex_time > 0.0 and enemy == sigma_target and not bool(activation.get("verdict_counted",false)) and run_time >= float(enemy.get("born",0.0))
+    var previous_hp: float = enemy.hp
     _hit_enemy(enemy,damage,primary,true)
+    if combat_lab != null:
+        combat_lab.record_hit(activation.weapon_id,previous_hp,enemy.hp)
     if not qualifies or mode != "playing" or damage <= 0.0: return
     activation["verdict_counted"] = true
     hero_state["verdict_count"] = mini(3,int(hero_state.get("verdict_count",0))+1)
@@ -1171,6 +1179,7 @@ func _move_player(dt: float) -> void:
     if performance_probe!=null:performance_probe.movement_applied(previous,player_pos)
     # Presentation follows resolved displacement, not held input into a wall.
     visual_moving = player_pos.distance_squared_to(previous) > 0.000001
+    if combat_v2 != null: combat_v2.move(self,player_pos.distance_to(previous))
     visual_walk += player_pos.distance_to(previous)/float(hero["speed"])
     if visual_moving:
         var heading := roundf(direction.angle()/(PI/4))*(PI/4)
@@ -1264,6 +1273,7 @@ func _deal_damage_to_player(amount: float, source: Dictionary = {}, contact: boo
         if hero["id"] == "cool-kid": incoming *= 0.85
         elif hero["id"] == "alpha": incoming *= 0.80
         run_metrics["flex_prevented"] = float(run_metrics["flex_prevented"])+before_flex-incoming
+    if combat_v2 != null and combat_v2.cinema(self): incoming *= 1.25
     var absorbed := minf(shield, incoming)
     shield -= absorbed
     run_metrics["protection"] = float(run_metrics["protection"]) + absorbed
@@ -1665,12 +1675,14 @@ func _fire_weapons(dt: float) -> void:
         if hero["role"] == "ranged":
             directional_hits += 1
             streak = _passive_level("no-cap-streak") > 0 and directional_hits % 5 == 0
+        if combat_v2 != null: power *= combat_v2.primary_scale(self)
         if streak:
+            if combat_lab != null: combat_lab.proc("Fifth")
             power *= 1.10
             if passive_feedback!=null:passive_feedback.notify(self,"no-cap-streak","No Cap Streak","Fifth activation · +10% damage")
         if signature != null:
             if passive_feedback != null: passive_feedback.emitted(self)
-            if weapon_presentation != null: weapon_presentation.style.empowered = streak
+            if weapon_presentation != null: weapon_presentation.style.empowered = streak or (combat_v2 != null and combat_v2.powered)
         if combat_v2 != null: combat_v2.emit(self, weapon_id, streak)
         if shape == "pulse" or shape == "blast" or shape == "cone":
             var center: Vector2 = player_pos if shape != "blast" else closest["pos"]
@@ -1698,6 +1710,9 @@ func _fire_weapons(dt: float) -> void:
             var queued: Dictionary = weapon_areas.back()
             queued["legendary"] = legendary
             queued["weapon_power"] = float(RARITY_POWER[weapon["rarity"]]) * (1.0 + 0.15 * float(int(weapon["level"]) - 1))
+            if combat_v2 != null:
+                if combat_v2.return_cast: queued["weapon_power"] *= 0.75
+                activation["accent"] = combat_v2.return_cast or combat_v2.powered or (weapon_id=="keyboard-warrior" and arc==180)
             queued["shield_legend"] = legendary and weapon_id == "cope-shield" and count % 3 == 0
             queued["enhanced_grass"] = legendary and weapon_id == "touch-grass" and count % 3 == 0
             if paired:
@@ -1723,7 +1738,7 @@ func _fire_weapons(dt: float) -> void:
             if hero["id"] == "sigma" and flex_time > 0.0:
                 pierce += 1
             _queue_player_shot(weapon_id, heading, power, reach, pierce)
-            if combat_v2 != null and streak: player_shots.back()["charged"] = true
+            if combat_v2 != null: combat_v2.fan(self,weapon_id,heading,secondary_power,reach)
             if legendary and weapon_id == "ratio-blaster" and count % 4 == 0:
                 _queue_player_shot(weapon_id, heading, secondary_power * 0.10 / 0.20, reach, 1, false, 0.08)
                 _queue_player_shot(weapon_id, heading, secondary_power * 0.10 / 0.20, reach, 1, false, 0.16)
@@ -1822,14 +1837,16 @@ func _step_weapon_areas() -> void:
             memory.append(int(enemy["id"]))
             var visual_hp: float=enemy["hp"]
             var visual_shield: float=enemy.get("shield",0.0)
+            if combat_lab != null: area.activation.weapon_id = area.id
             _weapon_hit(enemy, float(area["damage"]), primary, activation)
-            if combat_lab != null: combat_lab.record_hit(area.id, visual_hp, enemy.hp)
             if weapon_presentation!=null:weapon_presentation.contact(str(area["id"]),enemy,impact,facing,visual_hp,visual_shield,run_time,1.25 if bool(activation.get("slam",false)) else 1.0)
             if primary and not bool(activation["hit"]) and mode == "playing":
                 if combat_v2 != null: combat_v2.connected(self, area.id)
                 activation["hit"] = true
                 _primary_activation(impact)
             if primary and enemies.has(enemy):
+                if combat_lab != null and (area.id=="touch-grass" or (area.id in ["ban-hammer","personal-space"] and not SoloEnemyRulesScript.DATA[enemy.kind].boss)):
+                    combat_lab.control_hits+=1
                 if area["id"] == "touch-grass":
                     var enhanced: bool = area.get("enhanced_grass", false)
                     enemy["slow"] = maxf(float(enemy.get("slow", 0.0)) if float(enemy.get("slow_until", 0.0)) > run_time else 0.0, 0.25 if enhanced else 0.15)
@@ -1859,7 +1876,9 @@ func _grant_weapon_shield(source: String, raw_amount: float, duration: float) ->
     var other := maxf(0.0, shield - previous)
     var amount := minf(maxf(0.0, max_hp * 0.40 - other), raw_amount * SoloPassiveRulesScript.support_scale(passives, true))
     weapon_shields[source] = {"remaining": amount, "until": run_time + duration}
-    if combat_lab != null: combat_lab.waste += previous
+    if combat_lab != null:
+        combat_lab.waste += previous
+        if source in ["big-chad","so-back","too-sigma"]: combat_lab.proc(source)
     shield = other + amount
     if passive_feedback!=null:passive_feedback.shield_granted(self,source,amount,duration)
 
@@ -1901,8 +1920,8 @@ func _step_player_shots(dt: float) -> void:
             var visual_shield: float=enemy.get("shield",0.0)
             var impact_damage := float(shot["damage"])
             if combat_v2 != null: impact_damage *= combat_v2.projectile(self, shot)
+            if combat_lab != null: shot.activation.weapon_id = shot.id
             _weapon_hit(enemy, impact_damage, primary, shot["activation"])
-            if combat_lab != null: combat_lab.record_hit(shot.id, visual_hp, enemy.hp)
             if weapon_presentation!=null:weapon_presentation.contact(str(shot["id"]),enemy,impact,shot["direction"],visual_hp,visual_shield,run_time)
             if primary and not bool(shot["activated"]) and mode == "playing":
                 shot["activated"] = true
@@ -2358,6 +2377,10 @@ func _use_flex() -> void:
         passive_timers["viral_until"] = run_time + 5.0
     if _passive_level("w-squad") > 0:
         passive_timers["w_squad_until"] = run_time + 6.0
+    if combat_v2 != null: combat_v2.start_flex()
+    if combat_lab != null:
+        for id in ["absolute-cinema","w-squad","aura-viral"]:
+            if _passive_level(id)>0: combat_lab.proc(id)
     if passive_feedback!=null:passive_feedback.flex_started(self)
     if signature != null: signature.start(self)
     elif combat_audio!=null:combat_audio.play_event("flex",run_time,4)

@@ -251,6 +251,8 @@ static func purpose(id: String) -> String:
     }.get(id,"")
 
 static func brief(id: String, lv: int, game = null) -> String:
+    if game != null and game.get("combat_v2") != null and id in game.combat_v2.GUIDE:
+        return game.combat_v2.GUIDE[id]
     if id=="no-u" and game != null and game._no_u_is_reactive():
         return "Survive HP loss: retaliate; 15s recharge"
     match id:
@@ -271,6 +273,8 @@ static func brief(id: String, lv: int, game = null) -> String:
     return ""
 
 static func inspection(id: String, lv: int, game = null) -> String:
+    if game != null and game.get("combat_v2") != null and id in game.combat_v2.GUIDE:
+        return game.combat_v2.GUIDE[id]
     if id=="no-u" and game != null and game._no_u_is_reactive():
         return "Survive HP loss: retaliate within 200 U, 0.30 x base power. 15s recharge. Enemy ATK -20% / 4s; boss -10% / 2s. Shield-only hits do not activate."
     # Compact real values for the existing eight-tile build layout. Full
@@ -294,6 +298,8 @@ static func inspection(id: String, lv: int, game = null) -> String:
     return ""
 
 static func describe(game, id: String, lv: int) -> String:
+    if game != null and game.get("combat_v2") != null and id in game.combat_v2.GUIDE:
+        return game.combat_v2.GUIDE[id]
     var description: String=""
     match id:
         "main-character":description="+%d%% weapon damage." % (6*lv)

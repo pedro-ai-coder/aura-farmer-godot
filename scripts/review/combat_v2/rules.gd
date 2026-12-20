@@ -1,6 +1,65 @@
 extends RefCounted
 ## COMBAT_V2_EXPERIMENTAL. Run-local and driven exclusively by active time.
-const GUIDE := {}
+const GUIDE := {
+    "no-cap":"Pierce a line. Targets after the first take 25% more primary damage.",
+    "keyboard-warrior":"Connect two pairs, then sweep 180° with longer reach and 40% more power.",
+    "cope-shield":"Spend Cope guard to power the next pulse. That pulse restores 25% less shield.",
+    "absolute-cinema":"Flex • primaries hit 30% harder but incoming damage rises 25%.",
+    "w-squad":"After Flex starts, land 3 primaries to heal 3% HP. Twice per 6s window.",
+    "w-wifi":"Stand in the zone for haste and two angled side shots on projectile attacks.",
+    "aura-viral":"Move during the 5s Flex boost to charge your next primary. Up to 3 charges.",
+    "so-back":"Below 30% HP, land hits to bring the five recovery ticks forward."
+}
+var travel := 0.0
+var charges := 0
+var squad_hits := 0
+var rally_next := 0.0
+var return_cast := false
+var powered := false
+
+func start_flex() -> void:
+    travel = 0.0
+    charges = 0
+    squad_hits = 0
+
+func move(g, distance: float) -> void:
+    if g.run_time < g.passive_timers.get("viral_until",0.0) and charges<3:
+        travel = minf(100.0,travel+distance)
+
+func cinema(g) -> bool:
+    return g.flex_time>0 and g._passive_level("absolute-cinema")>0
+
+func primary_scale(g) -> float:
+    var factor := 1.30 if cinema(g) else 1.0
+    powered = travel>=100 and charges<3 and g.run_time<g.passive_timers.get("viral_until",0.0)
+    if powered:
+        travel = 0
+        charges+=1
+        factor += 0.35+0.15*g._passive_level("aura-viral")
+        mark(g,"VIRAL")
+        if g.combat_lab!=null: g.combat_lab.proc("Momentum")
+    return factor
+
+func fan(g,id: String,heading: Vector2,power: float,reach: float) -> void:
+    var t: Dictionary = g.passive_timers
+    if g.run_time>=t.get("wifi_until",0.0) or g.player_pos.distance_to(t.wifi_center)>160: return
+    # Deliberately secondary. No Streak, Verdict, passive counters or fan recursion.
+    for sign_value in [-1,1]:
+        g._queue_player_shot(id,heading.rotated(0.31*sign_value),power*0.32,reach*0.85,1,false,0.04)
+    if g.combat_lab!=null: g.combat_lab.proc("Split")
+
+func successful(g) -> void:
+    var t: Dictionary = g.passive_timers
+    if g.run_time<t.get("w_squad_until",0.0) and squad_hits<6:
+        squad_hits+=1
+        if squad_hits%3==0:
+            g._heal_player(g.max_hp*0.03*g.SoloPassiveRulesScript.support_scale(g.passives),"w-squad")
+            if g.combat_lab!=null: g.combat_lab.proc("Rally")
+    if t.get("so_back_remaining",0)>0 and g.run_time>=rally_next:
+        # Advance one existing installment. Keep the original total healing budget.
+        t.so_back_next = minf(t.so_back_next,g.run_time)
+        rally_next = g.run_time+0.35
+
 const GOLD := Color("ffda58")
 const MINT := Color("5effd3")
 const PINK := Color("ff83cc")
@@ -42,14 +101,17 @@ func absorb(g) -> void:
 
 func area(g, id: String) -> Dictionary:
     var boost := {"power":1.0,"arc":0.0,"radius":1.0}
+    return_cast = false
     if id == "keyboard-warrior" and beats == 2 and g.run_time < beat_until:
         beats = 0
         boost.arc = 180.0
+        boost.radius = 1.25
+        boost.power = 1.4
         mark(g,"SWEEP 180°")
     elif id == "cope-shield" and g.run_time < return_until:
         return_until = 0.0
         boost.power = 1.25
-        boost.radius = 1.20
+        return_cast = true
         mark(g,"RETURN +25%")
     return boost
 
@@ -73,32 +135,11 @@ func tempo(g) -> String:
 
 func draw(g) -> void:
     var now: float = g.run_time
-    for shot in g.player_shots:
-        if shot.get("charged",false):
-            g.draw_line(shot.pos-shot.direction*38,shot.pos,GOLD,4)
-            g.draw_arc(shot.pos,shot.radius+5,0,TAU,24,GOLD,3)
-    if now < caption_until: label(g,0,caption,GOLD)
+    # The recovered ink director owns weapon trails, shields and burst art.
+    if now < beat_until and beats==2:
+        label(g,0,"SWEEP READY",GOLD)
     elif now < return_until: label(g,0,"RETURN READY",MINT)
-    elif now < beat_until: label(g,0,"SWEEP READY" if beats == 2 else "COMBO 1/2",GOLD)
-    elif g._passive_level("no-cap-streak") > 0 and g.directional_hits%5 == 4:
+    elif now < g.passive_timers.get("viral_until",0.0) and charges<3:
+        label(g,0,"VIRAL   %d%%" % int(travel),MINT)
+    elif g._passive_level("no-cap-streak")>0 and g.directional_hits%5==4:
         label(g,0,"NEXT  /  FIFTH",GOLD)
-    var rate := tempo(g)
-    if rate != "": label(g,1,rate,MINT)
-    if g.flex_time > 0 and g._passive_level("absolute-cinema") > 0:
-        label(g,2,"CINEMA  /  +45% WEAPON",GOLD)
-        for i in 4:
-            var corner := Vector2(1 if i%2 else -1,1 if i>1 else -1)
-            var p: Vector2 = g.player_pos+corner*Vector2(42,33)
-            g.draw_line(p,p-Vector2(14*corner.x,0),GOLD,3)
-            g.draw_line(p,p-Vector2(0,10*corner.y),GOLD,3)
-    var left: float = g.passive_timers.get("w_squad_until",0.0)-now
-    if left > 0:
-        label(g,2,"SQUAD +10%% ATK  %.1fs" % left,MINT)
-        g.draw_arc(g.player_pos,39,-PI/2,TAU*left/6-PI/2,40,MINT,3)
-    var line := 3
-    for id in ["so-back","too-sigma","big-chad"]:
-        var remaining: float = g.weapon_shields.get(id,{}).get("remaining",0.0)
-        if remaining > 0:
-            var title: String = {"so-back":"BACK","too-sigma":"SIGMA","big-chad":"CHAD"}[id]
-            label(g,line,"%s  /  %.1f SHIELD" % [title,remaining],PINK if id=="too-sigma" else MINT)
-            line += 1
