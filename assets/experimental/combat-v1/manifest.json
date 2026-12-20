@@ -1,0 +1,29 @@
+{
+  "status": "CANDIDATE_PENDING_CREATOR_REVIEW",
+  "scope": "Shared M0.4 presentation in combat_v2_review. Lab superseded by editable V2 Lab.",
+  "task": "CPK-M04-COMBAT-IDENTITY-OVERNIGHT-001",
+  "base": "f40e6b861b1646cdae7fc51a8b435513b8787521",
+  "canon": "7c0165694ffe5d5355c16109e30323f1e43a84b7",
+  "batch_source": "pedro-ai-coder/aura-farmer-godot@e83a61afe5243b8bb920a3820270ab6cdc5e3f29",
+  "batch_assets": "assets/experimental/passive-batch-01/manifest.json",
+  "originals": {
+    "ink-cels.svg": "15 original vector drawings. 160px grid, five columns. Rows are Verdict, ENTER and Rampage.",
+    "sound.gd": "Original deterministic synthesis at 22050 Hz. No samples. Batch profiles retained in passives.gd.",
+    "signature.gd": "Foot-pivot choreography using existing full-atlases-v2 cells. No new hero drawings.",
+    "weapons.gd": "Original brush shapes, existing approved icon textures."
+  },
+  "sha256": {
+    "assets/experimental/combat-v1/ink-cels.svg": "6a0978cf5a7e1d548b8888d7988739dabe0e785fc36b9eeb21e84eda3d4fb484",
+    "assets/experimental/passive-batch-01/absolute-cinema.png": "39c9c1189dc565166148cf08969f553ea050cf281d483c19f49ddb459bba461b",
+    "assets/experimental/passive-batch-01/big-chad.png": "80ed68c246667c9d62fa37596506b4055cb581d9d854579765650e845840c112",
+    "assets/experimental/passive-batch-01/so-back.png": "07ac1f6112f58a6088c5414a98742a925e252f4969fa9a7d836cd14939f481df",
+    "assets/experimental/passive-batch-01/too-sigma.png": "6eb4723ad2f8dc3e6bcc9afd16bb144fe334d1e913102c071fb99f8cd2f85b18",
+    "assets/experimental/passive-batch-01/w-squad.png": "1b65541d2b19d303a97afbcc9a1faa76e84547cedd44cfd653709e8460779727",
+    "scripts/review/combat_v1/ink.gd": "10d67e588eb98551fc46d72e7c1b9fe8b588cc019f41a35bbbba6559db26c4b0",
+    "scripts/review/combat_v1/passives.gd": "51c39627aeefadc359a4577d2ff5284502319b90eea84e68d2e3be12e7da2b41",
+    "scripts/review/combat_v1/signature.gd": "673ad02762260dfe2614cf56fc53df03db9e2cfd985de89e213b76d29cf4f7e8",
+    "scripts/review/combat_v1/sound.gd": "0ff918892b087e5268fef4f6f4088ddd021940181e9b4a0c6812e73fd2d8dbf0",
+    "scripts/review/combat_v1/weapons.gd": "7a57b67c71ef81cbd923a548d5c02940e43cbb4f0b31ec3261612c0ab5dfb438"
+  },
+  "source": "a0569a9147268fec694eab12a8e58eda0b1569be"
+}

@@ -107,7 +107,10 @@ func draw(canvas: CanvasItem, position: Vector2, hero_id: String, appearance: St
     playback["hero_id"] = hero_id
     playback["appearance"] = appearance
     var phase := str(pose.get("state","idle"))
-    var index := frame_index(phase,playback)
+    var directed := phase.begins_with("flex") and playback.has("combat_cell")
+    var index: int = playback.combat_cell if directed else frame_index(phase,playback)
+    var lean: float = playback.get("combat_lean",0.0) if directed else 0.0
+    var scale: Vector2 = playback.get("combat_scale",Vector2.ONE) if directed else Vector2.ONE
     var frame: Dictionary = entry["frames"][index]
     var rect: Array = frame["cell_rect"]
     var pivot: Array = entry["foot_pivot"]
@@ -120,18 +123,18 @@ func draw(canvas: CanvasItem, position: Vector2, hero_id: String, appearance: St
         # This does not claim missing eight-direction attack art exists.
         var lower: Array = entry["frames"][int(layers["lower_frame"])]["cell_rect"]
         var seam: float=layers["seam"]
-        _draw_region(canvas,position,atlas,lower,pivot,factor,seam,float(lower[3])-seam)
-        _draw_region(canvas,position,atlas,rect,pivot,factor,0.0,seam)
+        _draw_region(canvas,position,atlas,lower,pivot,factor,seam,float(lower[3])-seam,lean,scale)
+        _draw_region(canvas,position,atlas,rect,pivot,factor,0.0,seam,lean,scale)
         return true
-    canvas.draw_set_transform(position)
+    canvas.draw_set_transform(position,lean,scale)
     canvas.draw_texture_rect_region(atlas,
         Rect2(Vector2(-float(pivot[0]),-float(pivot[1]))*factor,Vector2(float(rect[2]),float(rect[3]))*factor),
         Rect2(float(rect[0]),float(rect[1]),float(rect[2]),float(rect[3])))
     canvas.draw_set_transform(Vector2.ZERO)
     return true
 
-static func _draw_region(canvas: CanvasItem, at: Vector2, atlas: Texture2D, rect: Array, pivot: Array, factor: float, top: float, height: float) -> void:
-    canvas.draw_set_transform(at)
+static func _draw_region(canvas: CanvasItem, at: Vector2, atlas: Texture2D, rect: Array, pivot: Array, factor: float, top: float, height: float, lean: float, scale: Vector2) -> void:
+    canvas.draw_set_transform(at,lean,scale)
     canvas.draw_texture_rect_region(atlas,
         Rect2(Vector2(-float(pivot[0]),top-float(pivot[1]))*factor,Vector2(float(rect[2]),height)*factor),
         Rect2(float(rect[0]),float(rect[1])+top,float(rect[2]),height))

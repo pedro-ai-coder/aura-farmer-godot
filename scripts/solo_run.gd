@@ -86,6 +86,28 @@ const HeroEntranceScript = preload("res://scripts/hero_entrance.gd")
 var big_hater_presentation: Node2D
 var hero_entrance: Node2D
 var passive_feedback=PassiveFeedbackScript.new()
+var combat_lab
+var combat_v2
+var signature
+const IDENTITY_ROOT := "res://scripts/review/combat_v1/"
+const COMBAT_ROOT := "res://scripts/review/combat_v2/"
+
+static func combat_review() -> bool:
+    return OS.has_feature("combat_v2_review") or (OS.has_feature("editor") and "--combat-v2" in OS.get_cmdline_user_args())
+
+func _configure_combat() -> void:
+    combat_v2 = null
+    if not combat_review(): return
+    signature = load(IDENTITY_ROOT+"signature.gd").new()
+    if weapon_presentation != null:
+        weapon_presentation.style = load(COMBAT_ROOT+"accents.gd").new()
+    if passive_feedback != null and not passive_feedback.has_method("emitted"):
+        passive_feedback = load(IDENTITY_ROOT+"passives.gd").new()
+        passive_feedback.install(self)
+    load(IDENTITY_ROOT+"sound.gd").install(combat_audio)
+    if map_select.combat_controls.candidate:
+        combat_v2 = load(COMBAT_ROOT+"rules.gd").new()
+
 const SIX_TO_SEVEN_VFX_PATH := "res://scripts/vfx/six_to_seven.gd"
 const SIX_TO_SEVEN_NEON_PATH := "res://scripts/vfx/six_to_seven_neon_impact.gd"
 var six_to_seven_vfx: RefCounted
@@ -477,10 +499,12 @@ func _show_ui() -> void:
     if presentation != null: presentation.refresh(true)
     if clean_cut_skin != null: clean_cut_skin.refresh()
 
+    if combat_lab != null: combat_lab.status()
     if map_select != null:
         map_select.refresh(presentation.position, presentation.view)
 
 func _update_text() -> void:
+    if combat_lab != null: combat_lab.status()
     if no_u_qa_label != null and no_u_review != null and no_u_review.has_method("status_label"):
         no_u_qa_label.text = no_u_review.status_label(self)
     if no_u_qa_label != null and no_u_qa_label.visible:
@@ -607,6 +631,7 @@ func start_run(index: int) -> void:
     # Cache candidate frame textures before simulation starts, never per frame.
     if not art.prepare_appearance(str(HEROES[index]["id"]),hero_appearance):
         return
+    _configure_combat()
     if weapon_presentation!=null:weapon_presentation.prepare_identity(str(HEROES[index]["id"]),hero_appearance,art.hero_sheets)
     if passive_feedback!=null:passive_feedback.reset()
     no_u_runtime = NoUReactive.new()
@@ -624,7 +649,7 @@ func start_run(index: int) -> void:
     selected_card_index = -1
     run_id = Crypto.new().generate_random_bytes(16).hex_encode()
     run_metrics = {"damage": 0.0, "healing": 0.0, "protection": 0.0, "flexes": 0, "flex_damage": 0.0, "flex_prevented": 0.0, "flex_absorbed": 0.0, "flex_finishers": 0}
-    if not six_to_seven_qa and no_u_review == null and enemy_v2 == null and not illustrated_enemy_qa:
+    if combat_lab == null and not six_to_seven_qa and no_u_review == null and enemy_v2 == null and not illustrated_enemy_qa:
         profile["selected"] = HEROES[index]["id"]
         _save_profile()
     hero = HEROES[index].duplicate(true)
@@ -701,6 +726,7 @@ func start_run(index: int) -> void:
     sigma_target = {}
     rng.seed = 451 + 17 * index
     mode = "playing"
+    if combat_lab != null: combat_lab.prepare()
     if illustrated_enemy_qa:
         _prepare_illustrated_enemy_qa()
     if six_to_seven_qa:
@@ -761,6 +787,7 @@ func _spawn_illustrated_enemy_qa() -> void:
                 break
 
 func _process(delta: float) -> void:
+    if combat_lab != null and combat_lab.reviewing: return
     if performance_probe!=null:performance_probe.begin_frame(delta)
     var perf_started: int=Time.get_ticks_usec() if performance_probe!=null else 0
     if mode == "playing":
@@ -771,6 +798,7 @@ func _process(delta: float) -> void:
             _advance(dt)
             remaining -= dt
     if performance_probe!=null:performance_probe.add(&"simulation",Time.get_ticks_usec()-perf_started)
+    if signature != null: signature.sync(self)
     if passive_feedback!=null:passive_feedback.synchronize(self)
     if weapon_presentation!=null:weapon_presentation.synchronize(weapon_areas,player_shots,run_time)
     if combat_audio!=null and mode=="playing":combat_audio.observe_enemies(enemies,run_time)
@@ -813,6 +841,9 @@ func _advance(dt: float) -> void:
     if mode != "playing":
         return
     run_time += dt
+    if combat_lab != null:
+        combat_lab.tick_inputs()
+        if mode != "playing": return
     if no_u_review != null and no_u_review.has_method("tick_inputs"):
         no_u_review.tick_inputs(self)
         if mode != "playing": return
@@ -903,6 +934,7 @@ func _combat_cue(kind: String, point: Vector2, direction: Vector2 = Vector2.RIGH
 func _tick_passives(dt: float) -> void:
     # All passive clocks advance only inside _advance while the run is playing.
     if _passive_level("w-wifi") > 0 and not enemies.is_empty() and run_time >= float(passive_timers.get("wifi_next", 12.0)):
+        if combat_lab != null: combat_lab.proc("Wi-Fi")
         passive_timers["wifi_next"] = run_time + 12.0
         passive_timers["wifi_until"] = run_time + 4.0
         passive_timers["wifi_center"] = player_pos
@@ -946,17 +978,20 @@ func _primary_activation(target: Vector2) -> void:
     var feedback_cook: int=cook_stacks if run_time<cook_expires else 0
     var feedback_six: int=int(passive_timers.get("six_counter",0))
     primary_hits += 1
+    if combat_v2 != null: combat_v2.successful(self)
     for timestamp: float in primary_aura_times.duplicate():
         if run_time - timestamp >= 1.0: primary_aura_times.erase(timestamp)
     if flex_time <= 0.0 and primary_aura_times.size() < 2:
         aura = minf(100.0, aura + 1.0)
         primary_aura_times.append(run_time)
     if _passive_level("let-him-cook") > 0:
+        if combat_lab != null: combat_lab.proc("Cook")
         cook_stacks = mini(5, (cook_stacks if run_time < cook_expires else 0) + 1)
         cook_expires = run_time + 3.0
     if _passive_level("homie-check") > 0 and run_time >= float(passive_timers.get("homie_ready", 0.0)):
         var homie_count: int = int(passive_timers.get("homie_count", 0)) + 1
         if homie_count >= 8:
+            if combat_lab != null: combat_lab.proc("Homie")
             homie_count = 0
             passive_timers["homie_ready"] = run_time + 6.0
             var healed: float = max_hp * (0.02 + 0.01 * float(_passive_level("homie-check")))
@@ -965,6 +1000,7 @@ func _primary_activation(target: Vector2) -> void:
     if _passive_level("six-to-seven") > 0 and run_time >= float(passive_timers.get("six_ready", 0.0)):
         var sixth_count: int = int(passive_timers.get("six_counter", 0)) + 1
         if sixth_count >= 7:
+            if combat_lab != null: combat_lab.proc("Six")
             sixth_count = 0
             passive_timers["six_ready"] = run_time + 2.0
             var amount: float = _base_power() * (0.35 + 0.15 * float(_passive_level("six-to-seven") - 1))
@@ -1030,7 +1066,7 @@ func _flex_facing() -> Vector2:
     return movement_direction.normalized() if movement_direction.length_squared() > 0.0 else Vector2.from_angle(visual_facing)
 
 func _signature_strike(radius: float, arc: float, power: float, limit: int = 2147483647, push: bool = false) -> bool:
-    if combat_audio!=null:
+    if signature == null and combat_audio!=null:
         var sound_kind := "pulse" if bool(hero_state.get("flex_finisher",false)) else "heavy" if hero["id"]=="alpha" else "key"
         combat_audio.play_event(sound_kind,run_time,3)
     var facing := _flex_facing()
@@ -1059,6 +1095,7 @@ func _signature_strike(radius: float, arc: float, power: float, limit: int = 214
                 enemy["pos"] = SoloWorldRulesScript.move(enemy["pos"],(Vector2(enemy["pos"])-player_pos).normalized()*40.0,float(enemy["radius"]),map_geometry)
     if mode != "playing": return hit
     hero_state["flex_outline"] = {"until":run_time+0.22,"origin":player_pos,"facing":facing,"radius":radius,"arc":arc}
+    if signature != null: signature.resolve(self,hero_state.flex_outline,hit)
     return hit
 
 func _step_signature_flex() -> void:
@@ -1096,11 +1133,16 @@ func _weapon_hit(enemy: Dictionary, damage: float, primary: bool, activation: Di
     # Each shared activation qualifies at most once, across projectiles/paired strikes.
     if primary and hero["id"] == "sigma" and flex_time > 0.0 and not enemies.has(sigma_target):
         sigma_target = _nearest_target(600.0)
+        if signature != null: signature.lock(self)
     var qualifies: bool = primary and hero["id"] == "sigma" and flex_time > 0.0 and enemy == sigma_target and not bool(activation.get("verdict_counted",false)) and run_time >= float(enemy.get("born",0.0))
+    var previous_hp: float = enemy.hp
     _hit_enemy(enemy,damage,primary,true)
+    if combat_lab != null:
+        combat_lab.record_hit(activation.weapon_id,previous_hp,enemy.hp)
     if not qualifies or mode != "playing" or damage <= 0.0: return
     activation["verdict_counted"] = true
     hero_state["verdict_count"] = mini(3,int(hero_state.get("verdict_count",0))+1)
+    if signature != null: signature.confirm(self,enemy.pos)
     if int(hero_state["verdict_count"]) == 3 and not bool(hero_state.get("flex_finisher",false)):
         hero_state["flex_finisher"] = true
         hero_state["flex_caption"] = "VERDICT!"
@@ -1137,6 +1179,7 @@ func _move_player(dt: float) -> void:
     if performance_probe!=null:performance_probe.movement_applied(previous,player_pos)
     # Presentation follows resolved displacement, not held input into a wall.
     visual_moving = player_pos.distance_squared_to(previous) > 0.000001
+    if combat_v2 != null: combat_v2.move(self,player_pos.distance_to(previous))
     visual_walk += player_pos.distance_to(previous)/float(hero["speed"])
     if visual_moving:
         var heading := roundf(direction.angle()/(PI/4))*(PI/4)
@@ -1230,6 +1273,7 @@ func _deal_damage_to_player(amount: float, source: Dictionary = {}, contact: boo
         if hero["id"] == "cool-kid": incoming *= 0.85
         elif hero["id"] == "alpha": incoming *= 0.80
         run_metrics["flex_prevented"] = float(run_metrics["flex_prevented"])+before_flex-incoming
+    if combat_v2 != null and combat_v2.cinema(self): incoming *= 1.25
     var absorbed := minf(shield, incoming)
     shield -= absorbed
     run_metrics["protection"] = float(run_metrics["protection"]) + absorbed
@@ -1239,7 +1283,10 @@ func _deal_damage_to_player(amount: float, source: Dictionary = {}, contact: boo
         var consumed := minf(float(entry["remaining"]), weapon_absorption)
         entry["remaining"] = float(entry["remaining"]) - consumed
         weapon_absorption -= consumed
+        if combat_v2 != null and shield_source == "cope-shield" and consumed > 0:
+            combat_v2.absorb(self)
         if shield_source == "giga-rampage" and flex_time > 0.0:
+            if signature != null and consumed > 0: signature.absorb(self)
             hero_state["flex_absorbed"] = float(hero_state.get("flex_absorbed",0.0))+consumed
             run_metrics["flex_absorbed"] = float(run_metrics["flex_absorbed"])+consumed
     hp = maxf(0.0, hp - incoming + absorbed)
@@ -1628,9 +1675,15 @@ func _fire_weapons(dt: float) -> void:
         if hero["role"] == "ranged":
             directional_hits += 1
             streak = _passive_level("no-cap-streak") > 0 and directional_hits % 5 == 0
+        if combat_v2 != null: power *= combat_v2.primary_scale(self)
         if streak:
+            if combat_lab != null: combat_lab.proc("Fifth")
             power *= 1.10
             if passive_feedback!=null:passive_feedback.notify(self,"no-cap-streak","No Cap Streak","Fifth activation · +10% damage")
+        if signature != null:
+            if passive_feedback != null: passive_feedback.emitted(self)
+            if weapon_presentation != null: weapon_presentation.style.empowered = streak or (combat_v2 != null and combat_v2.powered)
+        if combat_v2 != null: combat_v2.emit(self, weapon_id, streak)
         if shape == "pulse" or shape == "blast" or shape == "cone":
             var center: Vector2 = player_pos if shape != "blast" else closest["pos"]
             var radius: float = (reach if shape != "blast" else 100.0) * SoloPassiveRulesScript.area_scale(passives)
@@ -1644,6 +1697,11 @@ func _fire_weapons(dt: float) -> void:
             var delay := 0.45 if shape == "blast" else (0.30 if weapon["id"] == "ban-hammer" else 0.0)
             var paired: bool = weapon["id"] == "keyboard-warrior" or weapon["id"] == "chad-hands"
             var activation := {"hit": false, "chad_counted": false, "slam": false, "id": weapon_id + ":" + str(count)}
+            if combat_v2 != null:
+                var boost: Dictionary = combat_v2.area(self, weapon_id)
+                power *= boost.power
+                arc = maxf(arc, boost.arc)
+                radius *= boost.radius
             if legendary and weapon_id == "touch-grass" and count % 3 == 0:
                 radius = 150.0 * SoloPassiveRulesScript.area_scale(passives)
                 arc = 360.0
@@ -1652,6 +1710,9 @@ func _fire_weapons(dt: float) -> void:
             var queued: Dictionary = weapon_areas.back()
             queued["legendary"] = legendary
             queued["weapon_power"] = float(RARITY_POWER[weapon["rarity"]]) * (1.0 + 0.15 * float(int(weapon["level"]) - 1))
+            if combat_v2 != null:
+                if combat_v2.return_cast: queued["weapon_power"] *= 0.75
+                activation["accent"] = combat_v2.return_cast or combat_v2.powered or (weapon_id=="keyboard-warrior" and arc>=180)
             queued["shield_legend"] = legendary and weapon_id == "cope-shield" and count % 3 == 0
             queued["enhanced_grass"] = legendary and weapon_id == "touch-grass" and count % 3 == 0
             if paired:
@@ -1677,6 +1738,7 @@ func _fire_weapons(dt: float) -> void:
             if hero["id"] == "sigma" and flex_time > 0.0:
                 pierce += 1
             _queue_player_shot(weapon_id, heading, power, reach, pierce)
+            if combat_v2 != null: combat_v2.fan(self,weapon_id,heading,secondary_power,reach)
             if legendary and weapon_id == "ratio-blaster" and count % 4 == 0:
                 _queue_player_shot(weapon_id, heading, secondary_power * 0.10 / 0.20, reach, 1, false, 0.08)
                 _queue_player_shot(weapon_id, heading, secondary_power * 0.10 / 0.20, reach, 1, false, 0.16)
@@ -1695,7 +1757,9 @@ func _queue_player_shot(id: String, heading: Vector2, damage: float, reach: floa
         "damage": damage, "pierce": pierce, "hit": [], "activated": false,
         "primary": primary, "activation": {}, "at": run_time + delay
     })
-    if weapon_presentation!=null:weapon_presentation.queued(player_shots.back(),run_time,weapons,true)
+    if weapon_presentation!=null:
+        weapon_presentation.queued(player_shots.back(),run_time,weapons,true)
+        if signature != null and primary: weapon_presentation.style.track(player_shots.back())
 
 func _queue_weapon_area(id: String, center: Vector2, facing: Vector2, radius: float, arc: float, damage: float, delay: float, activation: Dictionary, options: Dictionary = {}) -> void:
     var area: Dictionary = {
@@ -1773,12 +1837,16 @@ func _step_weapon_areas() -> void:
             memory.append(int(enemy["id"]))
             var visual_hp: float=enemy["hp"]
             var visual_shield: float=enemy.get("shield",0.0)
+            if combat_lab != null: area.activation.weapon_id = area.id
             _weapon_hit(enemy, float(area["damage"]), primary, activation)
             if weapon_presentation!=null:weapon_presentation.contact(str(area["id"]),enemy,impact,facing,visual_hp,visual_shield,run_time,1.25 if bool(activation.get("slam",false)) else 1.0)
             if primary and not bool(activation["hit"]) and mode == "playing":
+                if combat_v2 != null: combat_v2.connected(self, area.id)
                 activation["hit"] = true
                 _primary_activation(impact)
             if primary and enemies.has(enemy):
+                if combat_lab != null and (area.id=="touch-grass" or (area.id in ["ban-hammer","personal-space"] and not SoloEnemyRulesScript.DATA[enemy.kind].boss)):
+                    combat_lab.control_hits+=1
                 if area["id"] == "touch-grass":
                     var enhanced: bool = area.get("enhanced_grass", false)
                     enemy["slow"] = maxf(float(enemy.get("slow", 0.0)) if float(enemy.get("slow_until", 0.0)) > run_time else 0.0, 0.25 if enhanced else 0.15)
@@ -1808,6 +1876,9 @@ func _grant_weapon_shield(source: String, raw_amount: float, duration: float) ->
     var other := maxf(0.0, shield - previous)
     var amount := minf(maxf(0.0, max_hp * 0.40 - other), raw_amount * SoloPassiveRulesScript.support_scale(passives, true))
     weapon_shields[source] = {"remaining": amount, "until": run_time + duration}
+    if combat_lab != null:
+        combat_lab.waste += previous
+        if source in ["big-chad","so-back","too-sigma"]: combat_lab.proc(source)
     shield = other + amount
     if passive_feedback!=null:passive_feedback.shield_granted(self,source,amount,duration)
 
@@ -1816,6 +1887,7 @@ func _expire_weapon_shields() -> void:
         var entry: Dictionary = weapon_shields[source]
         if run_time >= float(entry["until"]):
             shield = maxf(0.0, shield - float(entry["remaining"]))
+            if combat_lab != null: combat_lab.waste += float(entry.remaining)
             weapon_shields.erase(source)
 
 func _step_player_shots(dt: float) -> void:
@@ -1846,7 +1918,10 @@ func _step_player_shots(dt: float) -> void:
             var primary: bool = shot.get("primary", true)
             var visual_hp: float=enemy["hp"]
             var visual_shield: float=enemy.get("shield",0.0)
-            _weapon_hit(enemy, float(shot["damage"]), primary, shot["activation"])
+            var impact_damage := float(shot["damage"])
+            if combat_v2 != null: impact_damage *= combat_v2.projectile(self, shot)
+            if combat_lab != null: shot.activation.weapon_id = shot.id
+            _weapon_hit(enemy, impact_damage, primary, shot["activation"])
             if weapon_presentation!=null:weapon_presentation.contact(str(shot["id"]),enemy,impact,shot["direction"],visual_hp,visual_shield,run_time)
             if primary and not bool(shot["activated"]) and mode == "playing":
                 shot["activated"] = true
@@ -2302,8 +2377,13 @@ func _use_flex() -> void:
         passive_timers["viral_until"] = run_time + 5.0
     if _passive_level("w-squad") > 0:
         passive_timers["w_squad_until"] = run_time + 6.0
+    if combat_v2 != null: combat_v2.start_flex()
+    if combat_lab != null:
+        for id in ["absolute-cinema","w-squad","aura-viral"]:
+            if _passive_level(id)>0: combat_lab.proc(id)
     if passive_feedback!=null:passive_feedback.flex_started(self)
-    if combat_audio!=null:combat_audio.play_event("flex",run_time,4)
+    if signature != null: signature.start(self)
+    elif combat_audio!=null:combat_audio.play_event("flex",run_time,4)
     if hero["id"] == "alpha":
         _grant_weapon_shield("giga-rampage", max_hp * 0.25, 6.0)
         _signature_strike(150.0,360.0,0.40*_base_power())
@@ -2364,7 +2444,7 @@ func _finish(won: bool) -> void:
         "xp": total_xp, "damage": run_metrics["damage"], "healing": run_metrics["healing"],
         "protection": run_metrics["protection"], "flexes": run_metrics["flexes"]
     }
-    if not six_to_seven_qa and no_u_review == null and enemy_v2 == null and not illustrated_enemy_qa:
+    if combat_lab == null and not six_to_seven_qa and no_u_review == null and enemy_v2 == null and not illustrated_enemy_qa:
         profile = ProfileStoreScript.record(profile, result, mode)
         _save_profile()
     _show_ui()
@@ -2393,11 +2473,14 @@ func select_appearance(value: String) -> void:
     if clean_cut_skin != null: clean_cut_skin.refresh()
 
 func _save_profile() -> void:
-    if enemy_v2 != null or illustrated_enemy_qa:
+    if combat_lab != null or enemy_v2 != null or illustrated_enemy_qa:
         return
     storage_available = ProfileStoreScript.save_profile(profile)
 
 func _return_to_menu() -> void:
+    if combat_lab != null:
+        combat_lab.leave()
+        combat_lab = null
     combat_audio.reset()
     big_hater_presentation.reset()
     six_to_seven_qa = false
@@ -2450,7 +2533,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
     elif event.keycode == KEY_ESCAPE and mode in ["options","build"]:
         presentation.close_auxiliary()
     elif event.keycode == KEY_ESCAPE and mode == "maps":
-        close_map_select()
+        if combat_review() and map_select.combat_controls.editor.visible:
+            map_select.combat_controls.editor.hide()
+        else: close_map_select()
     elif event.keycode == KEY_ESCAPE and mode == "heroes":
         _return_to_menu()
     elif event.keycode == KEY_P or event.keycode == KEY_ESCAPE or event.keycode == KEY_B:
@@ -2560,6 +2645,14 @@ func _handle_gameplay_touch(event: InputEventScreenTouch) -> void:
     get_viewport().set_input_as_handled()
 
 func _input(event: InputEvent) -> void:
+    if combat_lab != null and combat_lab.reviewing:
+        if not (event is InputEventKey): return
+        if not event.keycode in [KEY_TAB,KEY_F,KEY_R,KEY_C]:
+            get_viewport().set_input_as_handled()
+            return
+    if combat_lab != null and event is InputEventKey and event.pressed and not event.echo and combat_lab.key(event.keycode):
+        get_viewport().set_input_as_handled()
+        return
     if (event is InputEventMouseButton or event is InputEventMouseMotion) and event.device == InputEvent.DEVICE_ID_EMULATION and touch_swallow_emulated_mouse:
         get_viewport().set_input_as_handled()
         return
@@ -2657,10 +2750,11 @@ func _draw() -> void:
     else:
         weapon_presentation.draw_ground(self,weapon_areas,run_time,bool(profile["settings"]["reducedMotion"]))
         weapon_presentation.draw_projectiles(self,player_shots,run_time,bool(profile["settings"]["reducedMotion"]))
-    if flex_time > 0.0:
+    if signature != null: signature.ground(self)
+    elif flex_time > 0.0:
         draw_arc(player_pos, 26.0, 0.0, TAU, 36, Color(1.0, 0.89, 0.36), 5.0)
     var outline: Dictionary = hero_state.get("flex_outline",{})
-    if not outline.is_empty() and run_time < float(outline.get("until",0.0)):
+    if signature == null and not outline.is_empty() and run_time < float(outline.get("until",0.0)):
         var angle: float = Vector2(outline["facing"]).angle()
         var half: float = deg_to_rad(float(outline["arc"])*0.5)
         var origin: Vector2 = outline["origin"]
@@ -2670,7 +2764,7 @@ func _draw() -> void:
         if float(outline["arc"]) < 360.0:
             draw_line(origin,origin+Vector2.from_angle(angle-half)*radius,color,2.0)
             draw_line(origin,origin+Vector2.from_angle(angle+half)*radius,color,2.0)
-    if flex_time > 0.0 and hero["id"] == "sigma" and enemies.has(sigma_target):
+    if signature == null and flex_time > 0.0 and hero["id"] == "sigma" and enemies.has(sigma_target):
         draw_line(player_pos,sigma_target["pos"],Color("6eaab0"),1.0)
         draw_rect(Rect2(Vector2(sigma_target["pos"])-Vector2(24,28),Vector2(48,56)),Color("f8c45f"),false,2.0)
     _draw_depth_actors()
@@ -2689,6 +2783,8 @@ func _draw() -> void:
         for effect: Dictionary in attack_visuals:WeaponVisualsScript.draw_attack(self,effect)
     else:weapon_presentation.draw_impacts(self,run_time,bool(profile["settings"]["reducedMotion"]))
     _draw_combat_feedback()
+    if signature != null: signature.foreground(self)
+    if combat_v2 != null: combat_v2.draw(self)
     if weapon_presentation != null or six_to_seven_vfx != null: _draw_danger_geometry()
     for shot: Dictionary in hostile_shots:
         var shot_pos: Vector2 = shot["pos"]
@@ -2697,7 +2793,7 @@ func _draw() -> void:
         draw_circle(shot_pos,7.0,Color("13233a"))
         draw_circle(shot_pos,5.0,Color("ff555d"))
         draw_arc(shot_pos,3.0,0,TAU,12,Color("fff9e9"),1.0,true)
-    if run_time < float(hero_state.get("flex_caption_until",0.0)):
+    if signature == null and run_time < float(hero_state.get("flex_caption_until",0.0)):
         draw_string(Typography.font("hud_secondary"),player_pos+Vector2(-40,-48),str(hero_state.get("flex_caption","")),HORIZONTAL_ALIGNMENT_LEFT,-1,22,Color("253449"))
 
     if performance_probe!=null:performance_probe.add(&"draw",Time.get_ticks_usec()-perf_draw_start)
@@ -2867,6 +2963,7 @@ func _draw_hero_actor() -> void:
     var pose := _pose_from_animation_state(context)
     context["appearance"] = hero_appearance
     context["reduced_motion"] = bool(profile["settings"]["reducedMotion"])
+    if signature != null: signature.pose(self,context)
     if not art.draw_hero_pose(self, player_pos, str(hero["id"]), pose, context):
         draw_circle(player_pos, 16.0, hero["color"])
         draw_arc(player_pos, 18.0, 0.0, TAU, 32, Color(0.06, 0.09, 0.15), 3.0)
