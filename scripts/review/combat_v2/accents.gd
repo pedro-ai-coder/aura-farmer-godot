@@ -7,6 +7,11 @@ func area(c: CanvasItem, a: Dictionary, age: float, fade: float, still: bool) ->
     var d: Vector2 = a.facing
     var p: Vector2 = a.center
     if a.id=="keyboard-warrior":
+        if a.arc==360:
+            for i in 4:
+                var axis := d.rotated(i*PI*0.5+u*0.55)
+                Ink.key(c,p+axis*a.radius*0.78,["C","O","O","K"][i],Color(Ink.FIRE,fade),0.17)
+            return
         var at: Vector2 = p+d*a.radius*(0.6+0.32*u)
         Ink.key(c,at,"!",Color(Ink.GOLD,fade),0.14 if a.get("second",false) else -0.14)
         Ink.sweep(c,p,d.angle()-PI/2,PI,a.radius*(0.68+0.18*u),5,Color(Ink.GOLD,fade))

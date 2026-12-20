@@ -3,6 +3,7 @@ extends RefCounted
 const GUIDE := {
     "no-cap":"Pierce a line. Targets after the first take 25% more primary damage.",
     "keyboard-warrior":"Connect two pairs, then sweep 180° with longer reach and 40% more power.",
+    "let-him-cook":"Five stacks fuel a full-circle Keyboard Warrior finisher. Spend the heat and rebuild.",
     "cope-shield":"Spend Cope guard to power the next pulse. That pulse restores 25% less shield.",
     "absolute-cinema":"Flex • primaries hit 30% harder but incoming damage rises 25%.",
     "w-squad":"After Flex starts, land 3 primaries to heal 3% HP. Twice per 6s window.",
@@ -70,14 +71,12 @@ const LANE_BONUS := 0.25
 var beats := 0
 var beat_until := 0.0
 var return_until := 0.0
-var caption := ""
-var caption_until := 0.0
 var procs := {}
 
 func mark(g, title: String) -> void:
     procs[title] = int(procs.get(title,0))+1
-    caption = title
-    caption_until = g.run_time+0.52
+    if g.combat_lab != null and title in ["SWEEP 180°","RETURN +25%","LANE +25%","Overheat"]:
+        g.combat_lab.proc(title.get_slice(" ",0))
 
 func emit(g, id: String, streak: bool) -> void:
     if streak:
@@ -102,7 +101,15 @@ func absorb(g) -> void:
 func area(g, id: String) -> Dictionary:
     var boost := {"power":1.0,"arc":0.0,"radius":1.0}
     return_cast = false
-    if id == "keyboard-warrior" and beats == 2 and g.run_time < beat_until:
+    if id=="keyboard-warrior" and g.cook_stacks>=5 and g.run_time<g.cook_expires and g._passive_level("let-him-cook")>0:
+        g.cook_stacks = 0
+        g.cook_expires = 0.0
+        beats = 0
+        boost.arc = 360.0
+        boost.radius = 1.45
+        boost.power = 1.55
+        mark(g,"Overheat")
+    elif id == "keyboard-warrior" and beats == 2 and g.run_time < beat_until:
         beats = 0
         boost.arc = 180.0
         boost.radius = 1.25
@@ -136,7 +143,9 @@ func tempo(g) -> String:
 func draw(g) -> void:
     var now: float = g.run_time
     # The recovered ink director owns weapon trails, shields and burst art.
-    if now < beat_until and beats==2:
+    if g.cook_stacks>=5 and now<g.cook_expires and g.weapons.any(func(w): return w.id=="keyboard-warrior"):
+        label(g,0,"OVERHEAT",GOLD)
+    elif now < beat_until and beats==2:
         label(g,0,"SWEEP READY",GOLD)
     elif now < return_until: label(g,0,"RETURN READY",MINT)
     elif now < g.passive_timers.get("viral_until",0.0) and charges<3:

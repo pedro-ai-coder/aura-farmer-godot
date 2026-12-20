@@ -55,7 +55,7 @@ func _run() -> void:
                         if candidate:
                             pairs += 1
                             if code=="R2": assert(g.combat_v2.procs.has("FIFTH +10%  /  +1 PIERCE"))
-                            if code=="M1": assert(g.combat_v2.procs.has("SWEEP 180°"))
+                            if code=="M1": assert(g.combat_v2.procs.has("SWEEP 180°") or g.combat_v2.procs.has("Overheat"))
                             if code=="T4": assert(g.combat_v2.procs.has("RETURN +25%"))
                         print("PAIR ",JSON.stringify(stats))
         if kit == 0:

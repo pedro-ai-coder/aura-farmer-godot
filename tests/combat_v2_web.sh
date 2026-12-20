@@ -6,7 +6,7 @@ engine="${GODOT:-godot}"
 [[ "$("$engine" --version)" == 4.7.2.* ]]
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
-out="$PWD/build/combat-v2"
+out="$PWD/build/combat-v2-r2"
 mkdir -p "$out"
 python3 tests/six_to_seven/review_export.py --stage "$stage/game" --target web --combat
 cp tests/passive_vfx_lab/scenario_builds.gd "$stage/game/scripts/review/combat_v2/scenario_builds.gd"
@@ -32,7 +32,7 @@ import sys
 sys.path.insert(0, "scripts")
 from check_icon_pack import directory
 from pathlib import Path
-entries = directory(Path("build/combat-v2/index.pck").read_bytes())
-for name in ("rules.gdc", "lab.gdc", "matrix.json"):
+entries = directory(Path("build/combat-v2-r2/index.pck").read_bytes())
+for name in ("rules.gdc", "lab.gdc", "matrix.json", "editor.gdc", "accents.gdc", "scenario_builds.gdc"):
     assert "scripts/review/combat_v2/" + name in entries
 PY

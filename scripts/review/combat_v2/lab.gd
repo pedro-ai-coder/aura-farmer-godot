@@ -100,6 +100,7 @@ func install(owner, menu) -> void:
     breakdown.mouse_filter = Control.MOUSE_FILTER_IGNORE
     breakdown.add_theme_stylebox_override("normal",Neon.Base.box(Color("100f1af5"),Neon.MAGENTA,2,6))
     breakdown.add_theme_constant_override("line_spacing",5)
+    breakdown.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     breakdown.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     breakdown.hide()
     controls.assign([menu._button("",editor.open),menu._button("",_passive),menu._button("",_density),
@@ -267,7 +268,8 @@ func spawn_group() -> void:
         var radius: float = Enemies.DATA[kind].radius*(1.2 if scenario==4 else 1.0)
         for attempt in 16:
             var axis := Vector2.from_angle(offset+i*2.4+attempt*0.4)
-            var distance: float = (290 if scenario in [3,5,7] else 135)+36*(i%4)
+            var distance: float = (290 if scenario in [3,7] else 135)+36*(i%4)
+            if scenario==5: distance = 245 if role=="ranged" else 148
             var point: Vector2 = game.player_pos+axis*distance
             if not World.walkable(point,radius,game.map_geometry): continue
             if game.enemies.any(func(e):return point.distance_to(e.pos)<radius+e.radius+5): continue
@@ -318,7 +320,7 @@ func status() -> void:
     breakdown.visible = reviewing
     if reviewing:
         breakdown.position = start+Vector2(-302,66)
-        breakdown.size = Vector2(604,360)
+        breakdown.size = Vector2(604,398)
         breakdown.text = report()
     var w := minf(110,(view.x-12)/5.0)
     for i in quick.size():
@@ -330,7 +332,7 @@ func status() -> void:
 
 func key(code: int) -> bool:
     if game.combat_lab != self or game.mode not in ["playing","won","lost","paused"]: return false
-    if code==KEY_TAB:
+    if code==KEY_TAB and game.mode!="paused":
         reviewing = not reviewing
         game._clear_touch()
         status()

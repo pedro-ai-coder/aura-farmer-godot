@@ -1712,7 +1712,7 @@ func _fire_weapons(dt: float) -> void:
             queued["weapon_power"] = float(RARITY_POWER[weapon["rarity"]]) * (1.0 + 0.15 * float(int(weapon["level"]) - 1))
             if combat_v2 != null:
                 if combat_v2.return_cast: queued["weapon_power"] *= 0.75
-                activation["accent"] = combat_v2.return_cast or combat_v2.powered or (weapon_id=="keyboard-warrior" and arc==180)
+                activation["accent"] = combat_v2.return_cast or combat_v2.powered or (weapon_id=="keyboard-warrior" and arc>=180)
             queued["shield_legend"] = legendary and weapon_id == "cope-shield" and count % 3 == 0
             queued["enhanced_grass"] = legendary and weapon_id == "touch-grass" and count % 3 == 0
             if paired:
@@ -2533,7 +2533,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
     elif event.keycode == KEY_ESCAPE and mode in ["options","build"]:
         presentation.close_auxiliary()
     elif event.keycode == KEY_ESCAPE and mode == "maps":
-        close_map_select()
+        if combat_review() and map_select.combat_controls.editor.visible:
+            map_select.combat_controls.editor.hide()
+        else: close_map_select()
     elif event.keycode == KEY_ESCAPE and mode == "heroes":
         _return_to_menu()
     elif event.keycode == KEY_P or event.keycode == KEY_ESCAPE or event.keycode == KEY_B:
@@ -2643,7 +2645,11 @@ func _handle_gameplay_touch(event: InputEventScreenTouch) -> void:
     get_viewport().set_input_as_handled()
 
 func _input(event: InputEvent) -> void:
-    if combat_lab != null and combat_lab.reviewing and not (event is InputEventKey and event.keycode in [KEY_TAB,KEY_F,KEY_R,KEY_C]): return
+    if combat_lab != null and combat_lab.reviewing:
+        if not (event is InputEventKey): return
+        if not event.keycode in [KEY_TAB,KEY_F,KEY_R,KEY_C]:
+            get_viewport().set_input_as_handled()
+            return
     if combat_lab != null and event is InputEventKey and event.pressed and not event.echo and combat_lab.key(event.keycode):
         get_viewport().set_input_as_handled()
         return
