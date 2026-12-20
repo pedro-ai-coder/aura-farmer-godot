@@ -25,9 +25,11 @@ done
 cp assets/fonts/hero-clash/Archivo.ttf "$out/fullscreen-archivo.ttf"
 cp assets/fonts/hero-clash/OFL-Archivo.txt "$out/fullscreen-font-license.txt"
 python3 scripts/write_web_build_manifest.py "$out" "$(git rev-parse HEAD)" 4.7.2 index combat_v2_review
-python3 tests/six_to_seven/review_export.py --verify "$out/index.pck"
+python3 tests/six_to_seven/review_export.py --verify "$out/index.pck" --review
 python3 - <<'PY'
-from scripts.check_icon_pack import directory
+import sys
+sys.path.insert(0, "scripts")
+from check_icon_pack import directory
 from pathlib import Path
 entries = directory(Path("build/combat-v2/index.pck").read_bytes())
 for name in ("rules.gdc", "lab.gdc", "matrix.json"):
