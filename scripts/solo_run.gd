@@ -86,6 +86,18 @@ const HeroEntranceScript = preload("res://scripts/hero_entrance.gd")
 var big_hater_presentation: Node2D
 var hero_entrance: Node2D
 var passive_feedback=PassiveFeedbackScript.new()
+var combat_lab
+var combat_v2
+const COMBAT_ROOT := "res://scripts/review/combat_v2/"
+
+static func combat_review() -> bool:
+    return OS.has_feature("combat_v2_review") or (OS.has_feature("editor") and "--combat-v2" in OS.get_cmdline_user_args())
+
+func _configure_combat() -> void:
+    combat_v2 = null
+    if combat_review() and map_select.combat_controls.candidate:
+        combat_v2 = load(COMBAT_ROOT+"rules.gd").new()
+
 const SIX_TO_SEVEN_VFX_PATH := "res://scripts/vfx/six_to_seven.gd"
 const SIX_TO_SEVEN_NEON_PATH := "res://scripts/vfx/six_to_seven_neon_impact.gd"
 var six_to_seven_vfx: RefCounted
@@ -477,10 +489,12 @@ func _show_ui() -> void:
     if presentation != null: presentation.refresh(true)
     if clean_cut_skin != null: clean_cut_skin.refresh()
 
+    if combat_lab != null: combat_lab.status()
     if map_select != null:
         map_select.refresh(presentation.position, presentation.view)
 
 func _update_text() -> void:
+    if combat_lab != null: combat_lab.status()
     if no_u_qa_label != null and no_u_review != null and no_u_review.has_method("status_label"):
         no_u_qa_label.text = no_u_review.status_label(self)
     if no_u_qa_label != null and no_u_qa_label.visible:
@@ -607,6 +621,7 @@ func start_run(index: int) -> void:
     # Cache candidate frame textures before simulation starts, never per frame.
     if not art.prepare_appearance(str(HEROES[index]["id"]),hero_appearance):
         return
+    _configure_combat()
     if weapon_presentation!=null:weapon_presentation.prepare_identity(str(HEROES[index]["id"]),hero_appearance,art.hero_sheets)
     if passive_feedback!=null:passive_feedback.reset()
     no_u_runtime = NoUReactive.new()
@@ -624,7 +639,7 @@ func start_run(index: int) -> void:
     selected_card_index = -1
     run_id = Crypto.new().generate_random_bytes(16).hex_encode()
     run_metrics = {"damage": 0.0, "healing": 0.0, "protection": 0.0, "flexes": 0, "flex_damage": 0.0, "flex_prevented": 0.0, "flex_absorbed": 0.0, "flex_finishers": 0}
-    if not six_to_seven_qa and no_u_review == null and enemy_v2 == null and not illustrated_enemy_qa:
+    if combat_lab == null and not six_to_seven_qa and no_u_review == null and enemy_v2 == null and not illustrated_enemy_qa:
         profile["selected"] = HEROES[index]["id"]
         _save_profile()
     hero = HEROES[index].duplicate(true)
@@ -701,6 +716,7 @@ func start_run(index: int) -> void:
     sigma_target = {}
     rng.seed = 451 + 17 * index
     mode = "playing"
+    if combat_lab != null: combat_lab.prepare()
     if illustrated_enemy_qa:
         _prepare_illustrated_enemy_qa()
     if six_to_seven_qa:
@@ -813,6 +829,9 @@ func _advance(dt: float) -> void:
     if mode != "playing":
         return
     run_time += dt
+    if combat_lab != null:
+        combat_lab.tick_inputs()
+        if mode != "playing": return
     if no_u_review != null and no_u_review.has_method("tick_inputs"):
         no_u_review.tick_inputs(self)
         if mode != "playing": return
@@ -1239,6 +1258,8 @@ func _deal_damage_to_player(amount: float, source: Dictionary = {}, contact: boo
         var consumed := minf(float(entry["remaining"]), weapon_absorption)
         entry["remaining"] = float(entry["remaining"]) - consumed
         weapon_absorption -= consumed
+        if combat_v2 != null and shield_source == "cope-shield" and consumed > 0:
+            combat_v2.absorb(self)
         if shield_source == "giga-rampage" and flex_time > 0.0:
             hero_state["flex_absorbed"] = float(hero_state.get("flex_absorbed",0.0))+consumed
             run_metrics["flex_absorbed"] = float(run_metrics["flex_absorbed"])+consumed
@@ -1631,6 +1652,7 @@ func _fire_weapons(dt: float) -> void:
         if streak:
             power *= 1.10
             if passive_feedback!=null:passive_feedback.notify(self,"no-cap-streak","No Cap Streak","Fifth activation · +10% damage")
+        if combat_v2 != null: combat_v2.emit(self, weapon_id, streak)
         if shape == "pulse" or shape == "blast" or shape == "cone":
             var center: Vector2 = player_pos if shape != "blast" else closest["pos"]
             var radius: float = (reach if shape != "blast" else 100.0) * SoloPassiveRulesScript.area_scale(passives)
@@ -1644,6 +1666,11 @@ func _fire_weapons(dt: float) -> void:
             var delay := 0.45 if shape == "blast" else (0.30 if weapon["id"] == "ban-hammer" else 0.0)
             var paired: bool = weapon["id"] == "keyboard-warrior" or weapon["id"] == "chad-hands"
             var activation := {"hit": false, "chad_counted": false, "slam": false, "id": weapon_id + ":" + str(count)}
+            if combat_v2 != null:
+                var boost: Dictionary = combat_v2.area(self, weapon_id)
+                power *= boost.power
+                arc = maxf(arc, boost.arc)
+                radius *= boost.radius
             if legendary and weapon_id == "touch-grass" and count % 3 == 0:
                 radius = 150.0 * SoloPassiveRulesScript.area_scale(passives)
                 arc = 360.0
@@ -1677,6 +1704,7 @@ func _fire_weapons(dt: float) -> void:
             if hero["id"] == "sigma" and flex_time > 0.0:
                 pierce += 1
             _queue_player_shot(weapon_id, heading, power, reach, pierce)
+            if combat_v2 != null and streak: player_shots.back()["charged"] = true
             if legendary and weapon_id == "ratio-blaster" and count % 4 == 0:
                 _queue_player_shot(weapon_id, heading, secondary_power * 0.10 / 0.20, reach, 1, false, 0.08)
                 _queue_player_shot(weapon_id, heading, secondary_power * 0.10 / 0.20, reach, 1, false, 0.16)
@@ -1774,8 +1802,10 @@ func _step_weapon_areas() -> void:
             var visual_hp: float=enemy["hp"]
             var visual_shield: float=enemy.get("shield",0.0)
             _weapon_hit(enemy, float(area["damage"]), primary, activation)
+            if combat_lab != null: combat_lab.record_hit(area.id, visual_hp, enemy.hp)
             if weapon_presentation!=null:weapon_presentation.contact(str(area["id"]),enemy,impact,facing,visual_hp,visual_shield,run_time,1.25 if bool(activation.get("slam",false)) else 1.0)
             if primary and not bool(activation["hit"]) and mode == "playing":
+                if combat_v2 != null: combat_v2.connected(self, area.id)
                 activation["hit"] = true
                 _primary_activation(impact)
             if primary and enemies.has(enemy):
@@ -1808,6 +1838,7 @@ func _grant_weapon_shield(source: String, raw_amount: float, duration: float) ->
     var other := maxf(0.0, shield - previous)
     var amount := minf(maxf(0.0, max_hp * 0.40 - other), raw_amount * SoloPassiveRulesScript.support_scale(passives, true))
     weapon_shields[source] = {"remaining": amount, "until": run_time + duration}
+    if combat_lab != null: combat_lab.waste += previous
     shield = other + amount
     if passive_feedback!=null:passive_feedback.shield_granted(self,source,amount,duration)
 
@@ -1816,6 +1847,7 @@ func _expire_weapon_shields() -> void:
         var entry: Dictionary = weapon_shields[source]
         if run_time >= float(entry["until"]):
             shield = maxf(0.0, shield - float(entry["remaining"]))
+            if combat_lab != null: combat_lab.waste += float(entry.remaining)
             weapon_shields.erase(source)
 
 func _step_player_shots(dt: float) -> void:
@@ -1846,7 +1878,10 @@ func _step_player_shots(dt: float) -> void:
             var primary: bool = shot.get("primary", true)
             var visual_hp: float=enemy["hp"]
             var visual_shield: float=enemy.get("shield",0.0)
-            _weapon_hit(enemy, float(shot["damage"]), primary, shot["activation"])
+            var impact_damage := float(shot["damage"])
+            if combat_v2 != null: impact_damage *= combat_v2.projectile(self, shot)
+            _weapon_hit(enemy, impact_damage, primary, shot["activation"])
+            if combat_lab != null: combat_lab.record_hit(shot.id, visual_hp, enemy.hp)
             if weapon_presentation!=null:weapon_presentation.contact(str(shot["id"]),enemy,impact,shot["direction"],visual_hp,visual_shield,run_time)
             if primary and not bool(shot["activated"]) and mode == "playing":
                 shot["activated"] = true
@@ -2364,7 +2399,7 @@ func _finish(won: bool) -> void:
         "xp": total_xp, "damage": run_metrics["damage"], "healing": run_metrics["healing"],
         "protection": run_metrics["protection"], "flexes": run_metrics["flexes"]
     }
-    if not six_to_seven_qa and no_u_review == null and enemy_v2 == null and not illustrated_enemy_qa:
+    if combat_lab == null and not six_to_seven_qa and no_u_review == null and enemy_v2 == null and not illustrated_enemy_qa:
         profile = ProfileStoreScript.record(profile, result, mode)
         _save_profile()
     _show_ui()
@@ -2393,11 +2428,14 @@ func select_appearance(value: String) -> void:
     if clean_cut_skin != null: clean_cut_skin.refresh()
 
 func _save_profile() -> void:
-    if enemy_v2 != null or illustrated_enemy_qa:
+    if combat_lab != null or enemy_v2 != null or illustrated_enemy_qa:
         return
     storage_available = ProfileStoreScript.save_profile(profile)
 
 func _return_to_menu() -> void:
+    if combat_lab != null:
+        combat_lab.leave()
+        combat_lab = null
     combat_audio.reset()
     big_hater_presentation.reset()
     six_to_seven_qa = false
@@ -2560,6 +2598,9 @@ func _handle_gameplay_touch(event: InputEventScreenTouch) -> void:
     get_viewport().set_input_as_handled()
 
 func _input(event: InputEvent) -> void:
+    if combat_lab != null and event is InputEventKey and event.pressed and not event.echo and combat_lab.key(event.keycode):
+        get_viewport().set_input_as_handled()
+        return
     if (event is InputEventMouseButton or event is InputEventMouseMotion) and event.device == InputEvent.DEVICE_ID_EMULATION and touch_swallow_emulated_mouse:
         get_viewport().set_input_as_handled()
         return
@@ -2689,6 +2730,7 @@ func _draw() -> void:
         for effect: Dictionary in attack_visuals:WeaponVisualsScript.draw_attack(self,effect)
     else:weapon_presentation.draw_impacts(self,run_time,bool(profile["settings"]["reducedMotion"]))
     _draw_combat_feedback()
+    if combat_v2 != null: combat_v2.draw(self)
     if weapon_presentation != null or six_to_seven_vfx != null: _draw_danger_geometry()
     for shot: Dictionary in hostile_shots:
         var shot_pos: Vector2 = shot["pos"]
