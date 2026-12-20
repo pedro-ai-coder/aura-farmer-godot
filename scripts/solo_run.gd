@@ -88,6 +88,8 @@ var hero_entrance: Node2D
 var passive_feedback=PassiveFeedbackScript.new()
 var combat_lab
 var combat_v2
+var signature
+const IDENTITY_ROOT := "res://scripts/review/combat_v1/"
 const COMBAT_ROOT := "res://scripts/review/combat_v2/"
 
 static func combat_review() -> bool:
@@ -95,7 +97,15 @@ static func combat_review() -> bool:
 
 func _configure_combat() -> void:
     combat_v2 = null
-    if combat_review() and map_select.combat_controls.candidate:
+    if not combat_review(): return
+    signature = load(IDENTITY_ROOT+"signature.gd").new()
+    if weapon_presentation != null:
+        weapon_presentation.style = load(IDENTITY_ROOT+"weapons.gd").new()
+    if passive_feedback != null and not passive_feedback.has_method("emitted"):
+        passive_feedback = load(IDENTITY_ROOT+"passives.gd").new()
+        passive_feedback.install(self)
+    load(IDENTITY_ROOT+"sound.gd").install(combat_audio)
+    if map_select.combat_controls.candidate:
         combat_v2 = load(COMBAT_ROOT+"rules.gd").new()
 
 const SIX_TO_SEVEN_VFX_PATH := "res://scripts/vfx/six_to_seven.gd"
@@ -787,6 +797,7 @@ func _process(delta: float) -> void:
             _advance(dt)
             remaining -= dt
     if performance_probe!=null:performance_probe.add(&"simulation",Time.get_ticks_usec()-perf_started)
+    if signature != null: signature.sync(self)
     if passive_feedback!=null:passive_feedback.synchronize(self)
     if weapon_presentation!=null:weapon_presentation.synchronize(weapon_areas,player_shots,run_time)
     if combat_audio!=null and mode=="playing":combat_audio.observe_enemies(enemies,run_time)
@@ -1049,7 +1060,7 @@ func _flex_facing() -> Vector2:
     return movement_direction.normalized() if movement_direction.length_squared() > 0.0 else Vector2.from_angle(visual_facing)
 
 func _signature_strike(radius: float, arc: float, power: float, limit: int = 2147483647, push: bool = false) -> bool:
-    if combat_audio!=null:
+    if signature == null and combat_audio!=null:
         var sound_kind := "pulse" if bool(hero_state.get("flex_finisher",false)) else "heavy" if hero["id"]=="alpha" else "key"
         combat_audio.play_event(sound_kind,run_time,3)
     var facing := _flex_facing()
@@ -1078,6 +1089,7 @@ func _signature_strike(radius: float, arc: float, power: float, limit: int = 214
                 enemy["pos"] = SoloWorldRulesScript.move(enemy["pos"],(Vector2(enemy["pos"])-player_pos).normalized()*40.0,float(enemy["radius"]),map_geometry)
     if mode != "playing": return hit
     hero_state["flex_outline"] = {"until":run_time+0.22,"origin":player_pos,"facing":facing,"radius":radius,"arc":arc}
+    if signature != null: signature.resolve(self,hero_state.flex_outline,hit)
     return hit
 
 func _step_signature_flex() -> void:
@@ -1115,11 +1127,13 @@ func _weapon_hit(enemy: Dictionary, damage: float, primary: bool, activation: Di
     # Each shared activation qualifies at most once, across projectiles/paired strikes.
     if primary and hero["id"] == "sigma" and flex_time > 0.0 and not enemies.has(sigma_target):
         sigma_target = _nearest_target(600.0)
+        if signature != null: signature.lock(self)
     var qualifies: bool = primary and hero["id"] == "sigma" and flex_time > 0.0 and enemy == sigma_target and not bool(activation.get("verdict_counted",false)) and run_time >= float(enemy.get("born",0.0))
     _hit_enemy(enemy,damage,primary,true)
     if not qualifies or mode != "playing" or damage <= 0.0: return
     activation["verdict_counted"] = true
     hero_state["verdict_count"] = mini(3,int(hero_state.get("verdict_count",0))+1)
+    if signature != null: signature.confirm(self,enemy.pos)
     if int(hero_state["verdict_count"]) == 3 and not bool(hero_state.get("flex_finisher",false)):
         hero_state["flex_finisher"] = true
         hero_state["flex_caption"] = "VERDICT!"
@@ -1261,6 +1275,7 @@ func _deal_damage_to_player(amount: float, source: Dictionary = {}, contact: boo
         if combat_v2 != null and shield_source == "cope-shield" and consumed > 0:
             combat_v2.absorb(self)
         if shield_source == "giga-rampage" and flex_time > 0.0:
+            if signature != null and consumed > 0: signature.absorb(self)
             hero_state["flex_absorbed"] = float(hero_state.get("flex_absorbed",0.0))+consumed
             run_metrics["flex_absorbed"] = float(run_metrics["flex_absorbed"])+consumed
     hp = maxf(0.0, hp - incoming + absorbed)
@@ -1652,6 +1667,9 @@ func _fire_weapons(dt: float) -> void:
         if streak:
             power *= 1.10
             if passive_feedback!=null:passive_feedback.notify(self,"no-cap-streak","No Cap Streak","Fifth activation · +10% damage")
+        if signature != null:
+            if passive_feedback != null: passive_feedback.emitted(self)
+            if weapon_presentation != null: weapon_presentation.style.empowered = streak
         if combat_v2 != null: combat_v2.emit(self, weapon_id, streak)
         if shape == "pulse" or shape == "blast" or shape == "cone":
             var center: Vector2 = player_pos if shape != "blast" else closest["pos"]
@@ -1723,7 +1741,9 @@ func _queue_player_shot(id: String, heading: Vector2, damage: float, reach: floa
         "damage": damage, "pierce": pierce, "hit": [], "activated": false,
         "primary": primary, "activation": {}, "at": run_time + delay
     })
-    if weapon_presentation!=null:weapon_presentation.queued(player_shots.back(),run_time,weapons,true)
+    if weapon_presentation!=null:
+        weapon_presentation.queued(player_shots.back(),run_time,weapons,true)
+        if signature != null and primary: weapon_presentation.style.track(player_shots.back())
 
 func _queue_weapon_area(id: String, center: Vector2, facing: Vector2, radius: float, arc: float, damage: float, delay: float, activation: Dictionary, options: Dictionary = {}) -> void:
     var area: Dictionary = {
@@ -2338,7 +2358,8 @@ func _use_flex() -> void:
     if _passive_level("w-squad") > 0:
         passive_timers["w_squad_until"] = run_time + 6.0
     if passive_feedback!=null:passive_feedback.flex_started(self)
-    if combat_audio!=null:combat_audio.play_event("flex",run_time,4)
+    if signature != null: signature.start(self)
+    elif combat_audio!=null:combat_audio.play_event("flex",run_time,4)
     if hero["id"] == "alpha":
         _grant_weapon_shield("giga-rampage", max_hp * 0.25, 6.0)
         _signature_strike(150.0,360.0,0.40*_base_power())
@@ -2698,10 +2719,11 @@ func _draw() -> void:
     else:
         weapon_presentation.draw_ground(self,weapon_areas,run_time,bool(profile["settings"]["reducedMotion"]))
         weapon_presentation.draw_projectiles(self,player_shots,run_time,bool(profile["settings"]["reducedMotion"]))
-    if flex_time > 0.0:
+    if signature != null: signature.ground(self)
+    elif flex_time > 0.0:
         draw_arc(player_pos, 26.0, 0.0, TAU, 36, Color(1.0, 0.89, 0.36), 5.0)
     var outline: Dictionary = hero_state.get("flex_outline",{})
-    if not outline.is_empty() and run_time < float(outline.get("until",0.0)):
+    if signature == null and not outline.is_empty() and run_time < float(outline.get("until",0.0)):
         var angle: float = Vector2(outline["facing"]).angle()
         var half: float = deg_to_rad(float(outline["arc"])*0.5)
         var origin: Vector2 = outline["origin"]
@@ -2711,7 +2733,7 @@ func _draw() -> void:
         if float(outline["arc"]) < 360.0:
             draw_line(origin,origin+Vector2.from_angle(angle-half)*radius,color,2.0)
             draw_line(origin,origin+Vector2.from_angle(angle+half)*radius,color,2.0)
-    if flex_time > 0.0 and hero["id"] == "sigma" and enemies.has(sigma_target):
+    if signature == null and flex_time > 0.0 and hero["id"] == "sigma" and enemies.has(sigma_target):
         draw_line(player_pos,sigma_target["pos"],Color("6eaab0"),1.0)
         draw_rect(Rect2(Vector2(sigma_target["pos"])-Vector2(24,28),Vector2(48,56)),Color("f8c45f"),false,2.0)
     _draw_depth_actors()
@@ -2730,6 +2752,7 @@ func _draw() -> void:
         for effect: Dictionary in attack_visuals:WeaponVisualsScript.draw_attack(self,effect)
     else:weapon_presentation.draw_impacts(self,run_time,bool(profile["settings"]["reducedMotion"]))
     _draw_combat_feedback()
+    if signature != null: signature.foreground(self)
     if combat_v2 != null: combat_v2.draw(self)
     if weapon_presentation != null or six_to_seven_vfx != null: _draw_danger_geometry()
     for shot: Dictionary in hostile_shots:
@@ -2739,7 +2762,7 @@ func _draw() -> void:
         draw_circle(shot_pos,7.0,Color("13233a"))
         draw_circle(shot_pos,5.0,Color("ff555d"))
         draw_arc(shot_pos,3.0,0,TAU,12,Color("fff9e9"),1.0,true)
-    if run_time < float(hero_state.get("flex_caption_until",0.0)):
+    if signature == null and run_time < float(hero_state.get("flex_caption_until",0.0)):
         draw_string(Typography.font("hud_secondary"),player_pos+Vector2(-40,-48),str(hero_state.get("flex_caption","")),HORIZONTAL_ALIGNMENT_LEFT,-1,22,Color("253449"))
 
     if performance_probe!=null:performance_probe.add(&"draw",Time.get_ticks_usec()-perf_draw_start)
@@ -2909,6 +2932,7 @@ func _draw_hero_actor() -> void:
     var pose := _pose_from_animation_state(context)
     context["appearance"] = hero_appearance
     context["reduced_motion"] = bool(profile["settings"]["reducedMotion"])
+    if signature != null: signature.pose(self,context)
     if not art.draw_hero_pose(self, player_pos, str(hero["id"]), pose, context):
         draw_circle(player_pos, 16.0, hero["color"])
         draw_arc(player_pos, 18.0, 0.0, TAU, 32, Color(0.06, 0.09, 0.15), 3.0)

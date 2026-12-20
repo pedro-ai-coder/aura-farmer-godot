@@ -51,3 +51,18 @@ bash tests/combat_v2_web.sh
 
 - PASS for execution of [ten unprotected strategic runs](runs.csv). All ended in defeat. Seed 451 gave Sigma 154.7 → 153.8 s and Cool Kid 542.45 → 542.45 s. Alpha reached the boss on two of three V2 seeds versus zero baseline. Survival rose from 402 → 869 s, 545 → 888 s and 279 → 291 s. Equipment, decisions and recovery diverge after kills. Retain the experimental gate pending manual Tank review. One melee route showed no measurable benefit.
 - PASS for local Chromium WebGL2 smoke at 1280×720. Served the review directory over loopback, selected Ruin Alley, cycled Passive twice, launched R2, swapped with C, returned via F, switched to V2 and entered Start Run with one starter and empty passive slots. No script errors. Software WebGL reported readback stalls during screenshots.
+
+## 05 • CPK-M05-COMBAT-V2-PREVIEW-001
+
+Subsequent creator authorization covered one protected Preview only. Earlier local-only guidance remains applicable to any further deployment.
+
+- READY 2026-12-20 21:22:57 UTC, [direct protected Preview](https://aura-farmer-godot-6fwhb3aog-pedroestrela6-8110.vercel.app), deployment `dpl_CsgnzrCNo7bepeJArpT61HAiDKBg`, team `pedroestrela6-8110`, project `aura-farmer-godot` (`prj_3LaQVHHdexAvm7ZFwAgOYdpu20jM`). Vercel Authentication enabled for previews before and after.
+- PR #177 head confirmed twice at `a609146ee88967930cc7be0731f14a859f169972`. Only four documentation files changed since the validated c883f7f export. Reused the original export with only build.json and asset-manifest.json regenerated in staging. Reassembled split static binaries with a preview-only shell command. No ordinary Web build or gameplay changes.
+- PASS. All 47 uploaded input digests matched Vercel's file listing. Remote build logs confirmed all 19 SHA-256 checks. Authenticated Vercel fetch returned HTTP 200 for /, /build.json and /asset-manifest.json. Both JSON responses exactly matched staging, covering 17 files and 560 packaged assets. The HTML appended only Vercel feedback tooling.
+- PASS by artifact identity. The 93,007,520-byte PCK has the SHA-256 recorded in §03. Inspection found combat_v2_review in project.binary, compiled rules and Lab, the exact matrix with R1–R4, M1–M4 and T1–T4, three kits and six verified identities. The connector did not return a usable binary for independent post-download hashing.
+- BLOCKED direct hosted Chromium navigation. The Cloud network policy excludes this Preview host (ERR_TUNNEL_CONNECTION_FAILED). PASS local Chromium fallback using fetched HTML and verified static files with external toolbar blocked. R2 loaded in V2, C reloaded Baseline, F returned to setup and ordinary Start Run reached the entrance countdown. Zero script errors.
+- Production alias aura-farmer-godot.vercel.app and latest READY production deployment both remained `dpl_GugttiM2uEA9FL6US8TjDThiurnF` at f40e6b861b1646cdae7fc51a8b435513b8787521. Both PRs remained open. No promotion, merge, protection change or paid add-on.
+
+## 06 • CPK-M05-COMBAT-V2-RECOVERY-002
+
+The creator rejected Iteration 1. Its partial reuse of #176 left out the reviewed signature choreography, weapon style, sound and passive art. Starting from a609146, restore those components from a0569a9147268fec694eab12a8e58eda0b1569be for both comparison modes. Keep the integrated Lab only. Pin the source hashes in the presentation manifest, verify them during export and check actual review and ordinary packs separately. The recovered presentation remains experimental. The earlier protected Preview and git revisions remain available.

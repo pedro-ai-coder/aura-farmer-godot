@@ -8,9 +8,9 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 out="$PWD/build/combat-v2"
 mkdir -p "$out"
-python3 tests/six_to_seven/review_export.py --stage "$stage/game" --target web
-sed -i 's/Six to Seven Review/Combat V2 Review/' "$stage/game/project.godot"
-sed -i 's/six_to_seven_review/combat_v2_review/;s|scripts/review/combat_v2/\*,||;s|include_filter="|include_filter="scripts/review/combat_v2/matrix.json,|' "$stage/game/export_presets.cfg"
+python3 tests/six_to_seven/review_export.py --stage "$stage/game" --target web --combat
+sed -i 's/Combat Review/Combat V2 Review/' "$stage/game/project.godot"
+sed -i 's/combat_review/combat_v2_review,combat_review/;s|scripts/review/combat_v2/\*,||;s|include_filter="|include_filter="scripts/review/combat_v2/matrix.json,|' "$stage/game/export_presets.cfg"
 for action in --import --export-release; do
     args=()
     if [[ "$action" == --export-release ]]; then args=(Web "$out/index.html"); fi
@@ -25,7 +25,7 @@ done
 cp assets/fonts/hero-clash/Archivo.ttf "$out/fullscreen-archivo.ttf"
 cp assets/fonts/hero-clash/OFL-Archivo.txt "$out/fullscreen-font-license.txt"
 python3 scripts/write_web_build_manifest.py "$out" "$(git rev-parse HEAD)" 4.7.2 index combat_v2_review
-python3 tests/six_to_seven/review_export.py --verify "$out/index.pck" --review
+python3 tests/six_to_seven/review_export.py --verify "$out/index.pck" --review --combat
 python3 - <<'PY'
 import sys
 sys.path.insert(0, "scripts")
