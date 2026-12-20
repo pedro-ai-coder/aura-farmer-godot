@@ -787,6 +787,7 @@ func _spawn_illustrated_enemy_qa() -> void:
                 break
 
 func _process(delta: float) -> void:
+    if combat_lab != null and combat_lab.reviewing: return
     if performance_probe!=null:performance_probe.begin_frame(delta)
     var perf_started: int=Time.get_ticks_usec() if performance_probe!=null else 0
     if mode == "playing":
@@ -2619,6 +2620,7 @@ func _handle_gameplay_touch(event: InputEventScreenTouch) -> void:
     get_viewport().set_input_as_handled()
 
 func _input(event: InputEvent) -> void:
+    if combat_lab != null and combat_lab.reviewing and not (event is InputEventKey and event.keycode in [KEY_TAB,KEY_F,KEY_R,KEY_C]): return
     if combat_lab != null and event is InputEventKey and event.pressed and not event.echo and combat_lab.key(event.keycode):
         get_viewport().set_input_as_handled()
         return

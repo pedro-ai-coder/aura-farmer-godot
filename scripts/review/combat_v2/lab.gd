@@ -30,12 +30,79 @@ var game
 var panel
 var lab_label: Label
 var quick: Array[Button] = []
-const SHORTCUTS := [KEY_R,KEY_C,KEY_U,KEY_T,KEY_F]
+const SHORTCUTS := [KEY_R,KEY_C,KEY_B,KEY_TAB,KEY_F]
+const SCENARIOS := ["Training lane","Moving pack","Dense horde","Ranged pressure","Elites","Big Hater","Shield pressure","Low HP recovery","Natural wave"]
+const DESCRIPTIONS := [
+    "Synthetic • lined-up dummies. Test aim, cleave and primary triggers.",
+    "Moving • pursue runners and hold a combo against real close-range attacks.",
+    "Horde • successive groups of 24. Control the flanks and keep an escape route.",
+    "Ranged • dodge snipers and mobile shooters. Test zone commitment.",
+    "Elites • break shields against armored and charging enemies.",
+    "Boss • Big Hater with live attacks. Watch the windups and stagger windows.",
+    "Synthetic • real attackers plus repeated damage pulses. Test shield consumption.",
+    "Synthetic • start at 32% HP. A controlled hit triggers recovery before enemies close.",
+    "Natural • regular opening wave with live spawns, pickups and progression."]
+var scenario := 0
+var editor
+var validator
+var custom := {}
+var last := {}
+var last_setup := ""
+var reviewing := false
+var breakdown: Label
+var triggers := {}
+var control_hits := 0
+var reinforcements := 0.0
+var recharge_count := 0
+var setup_key := ""
+
+func proc(id: String) -> void:
+    triggers[id] = int(triggers.get(id,0))+1
+
+func legal(build: Dictionary) -> bool:
+    return validator.valid_build(game,game.HEROES[game.hero_index].id,build)
+
+func tip(it: Dictionary, experimental: bool) -> String:
+    if experimental:
+        var info: Dictionary = load(game.COMBAT_ROOT+"rules.gd").GUIDE
+        if it.id in info: return info[it.id]
+    if it.id in game.WEAPONS: return str(game.WEAPONS[it.id].name)+"  /  "+str(it.rarity).to_upper()
+    return game.PassiveFeedbackScript.inspection(it.id,it.level)
+
+func from_id(code: String,gear: String) -> Dictionary:
+    var ws := [gear]
+    var ps := [] if code=="" else [code]
+    var legend := ""
+    if code in builds:
+        ws = builds[code].weapon_ids
+        ps = builds[code].passive_ids
+        legend = builds[code].legendary_id
+    elif code=="mix":
+        ps = ["aura-viral","six-to-seven","w-squad"]
+        ps.append_array({"tank":["big-chad","so-back"],"melee":["let-him-cook","homie-check"],"ranged":["no-cap-streak","w-wifi"]}[role])
+    var out := {"weapons":[],"passives":[]}
+    for id in ws: out.weapons.append({"id":id,"level":1,"rarity":"legendary" if id==legend else "common"})
+    for id in ps: out.passives.append({"id":id,"level":1,"rarity":game.SoloOfferRulesScript.PASSIVE_DATA[id].rarity})
+    return out
+
+func loadout() -> Dictionary:
+    return custom if passive=="custom" else from_id(passive,weapon)
+
 
 func install(owner, menu) -> void:
     game = owner
     panel = menu
-    controls.assign([menu._button("",_weapon),menu._button("",_passive),menu._button("",_density),
+    validator = load("res://tests/passive_vfx_lab/scenario_builds.gd" if OS.has_feature("editor") else game.COMBAT_ROOT+"scenario_builds.gd")
+    editor = preload("editor.gd").new()
+    panel.add_child(editor)
+    editor.install(self)
+    breakdown = game._make_label(Vector2.ZERO,17)
+    breakdown.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    breakdown.add_theme_stylebox_override("normal",Neon.Base.box(Color("100f1af5"),Neon.MAGENTA,2,6))
+    breakdown.add_theme_constant_override("line_spacing",5)
+    breakdown.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    breakdown.hide()
+    controls.assign([menu._button("",editor.open),menu._button("",_passive),menu._button("",_density),
         menu._button("",_compare),menu._button("COMBAT LAB  /  REVIEW",_launch,true)])
     for button in controls:
         button.add_theme_font_size_override("font_size",17)
@@ -79,6 +146,7 @@ func refresh(left: float, top: float, width: float) -> void:
         for id in PRIORITY+data.keys():
             if id not in options and data[id].role in ["",role]: options.append(id)
         passive = ""
+    if editor.visible: editor.layout()
     var w := width*2+20
     for i in 5:
         var columns := 2 if i < 2 else 3
@@ -89,26 +157,22 @@ func refresh(left: float, top: float, width: float) -> void:
     _labels()
 
 func _labels() -> void:
-    controls[0].text = "GEAR   /   "+str(game.WEAPONS[weapon].name).to_upper()
-    var name := str(passive)+" "+str(builds[passive].archetype) if passive in builds else "NONE" if passive == "" else "COMBO" if passive == "mix" else str(game.SoloOfferRulesScript.PASSIVE_DATA[passive].name)
-    controls[1].text = "PASSIVE   /   "+name.to_upper()
-    controls[0].disabled = passive in builds
-    if passive in builds:
-        controls[0].text = "PRIMARY  /  "+str(game.WEAPONS[builds[passive].weapon_id].name).to_upper()
-        controls[1].text = name.to_upper()
-    controls[2].text = "DENSE" if dense else "NORMAL"
+    controls[0].text = "EDIT BUILD   /   SANDBOX"
+    var name := "STARTER"
+    if passive in builds: name = passive+"  "+builds[passive].archetype
+    elif passive=="custom": name = "CUSTOM BUILD"
+    elif passive=="mix": name = "COMBO"
+    elif passive!="": name = game.SoloOfferRulesScript.PASSIVE_DATA[passive].name
+    controls[1].text = "PRESET   /   "+name.to_upper()
+    controls[2].text = SCENARIOS[scenario].to_upper()
     controls[3].text = "COMBAT V2" if candidate else "BASELINE"
-
-func _weapon() -> void:
-    weapon = roles[(roles.find(weapon)+1)%roles.size()]
-    _labels()
 
 func _passive() -> void:
     passive = options[(options.find(passive)+1)%options.size()]
     _labels()
 
 func _density() -> void:
-    dense = not dense
+    scenario = (scenario+1)%SCENARIOS.size()
     _labels()
 
 func _compare() -> void:
@@ -117,6 +181,7 @@ func _compare() -> void:
 
 func _launch() -> void:
     if game.mode != "maps" or panel.selected.is_empty() or not game.combat_review(): return
+    if not legal(loadout()): return
     previous_aim = game.manual_aim
     previous_point = game.aim_point
     game.manual_aim = false
@@ -127,6 +192,8 @@ func _launch() -> void:
     game.start_run(game.hero_index)
 
 func leave() -> void:
+    reviewing = false
+    breakdown.hide()
     close()
     game.manual_aim = previous_aim
     game.aim_point = previous_point
@@ -135,32 +202,38 @@ func prepare() -> void:
     damage.clear()
     waste = 0.0
     game.rng.seed = scenario_seed
-    var ids := [] if passive == "" else [passive]
-    if passive == "mix":
-        ids = ["aura-viral","six-to-seven","w-squad"]
-        ids.append_array({"tank":["big-chad","so-back"],"melee":["let-him-cook","homie-check"],"ranged":["no-cap-streak","w-wifi"]}[role])
-    if passive in builds:
-        var preset: Dictionary = builds[passive]
-        ids = preset.passive_ids
-        for id in preset.weapon_ids:
-            if id != game.hero.starter:
-                game._apply_card({"type":"weapon","id":id,"rarity":"common","level":1})
-        if preset.legendary_id in game.WEAPONS:
-            game._apply_card({"type":"promote_weapon","id":preset.legendary_id,"rarity":"legendary","level":1})
-    elif weapon != game.hero.starter:
-        game._apply_card({"type":"weapon","id":weapon,"rarity":"common","level":1})
-        game.weapons.remove_at(0)
-    for id in ids:
-        game._apply_card({"type":"passive","id":id,"rarity":game.SoloOfferRulesScript.PASSIVE_DATA[id].rarity,"level":1})
+    reviewing = false
+    breakdown.hide()
+    triggers.clear()
+    control_hits = 0
+    recharge_count = 0
+    var build := loadout()
+    setup_key = str([build,scenario,scenario_seed,game.map_id,game.hero.id,game.hero_appearance,dense])
+    if setup_key != last_setup: last.clear()
+    last_setup = setup_key
+    game.weapons.clear()
+    var ids := []
+    for it in build.weapons+build.passives:
+        var kind := "weapon" if it.id in game.WEAPONS else "passive"
+        if kind=="passive": ids.append(it.id)
+        for lv in range(1,it.level+1):
+            game._apply_card({"type":kind if lv==1 else "upgrade_"+kind,"id":it.id,"rarity":it.rarity,"level":lv})
     game.passive_feedback.reset()
-    game.run_time = 9.0 if "big-chad" in ids else 11.0 if "w-wifi" in ids else 0.0
-    origin = game.run_time
-    step = 0
-    game.spawn_timer = INF
     game.aura = 100
-    if passive in ["too-sigma","so-back","T4"]: game.hp = game.max_hp*0.32
-    elif "homie-check" in ids: game.hp = game.max_hp*0.74
+    step = 0
     game.enemies.clear()
+    game.run_time = 0.0
+    origin = 0.0
+    reinforcements = 5.0
+    if scenario==8: return
+    game.spawn_timer = INF
+    if "big-chad" in ids: game.passive_timers.big_chad_next = 1.0
+    if "w-wifi" in ids: game.passive_timers.wifi_next = 1.0
+    if scenario==7 or (scenario==0 and passive in ["too-sigma","so-back","T4"]): game.hp = game.max_hp*0.32
+    elif "homie-check" in ids: game.hp = game.max_hp*0.74
+    if scenario!=0:
+        spawn_group()
+        return
     # Stationary, high-health targets as in Batch 01. The first is in front
     # of the idle hero, in reach of every starter. No synthetic hit events.
     for i in (34 if dense else 6):
@@ -184,9 +257,41 @@ func prepare() -> void:
                 break
     print("Combat Lab ",game.hero.id," ",game.hero_appearance," ",game.map_id," ",passive if passive in builds else weapon," ",ids," candidate=",candidate," dense=",dense)
 
+func spawn_group() -> void:
+    var pool: Array = [[],["reply-goblin","npc","ratio-ram"],["npc","hater","beta","reply-goblin"],
+        ["doomscroller","ping-sniper","hater"],["beta","ratio-ram"],["boss"],["ratio-ram","beta"],["npc","hater"]][scenario]
+    var count: int = [0,8,24,7,3,1,4,4][scenario]
+    var offset: float = game.rng.randf()*TAU
+    for i in count:
+        var kind: String = pool[i%pool.size()]
+        var radius: float = Enemies.DATA[kind].radius*(1.2 if scenario==4 else 1.0)
+        for attempt in 16:
+            var axis := Vector2.from_angle(offset+i*2.4+attempt*0.4)
+            var distance: float = (290 if scenario in [3,5,7] else 135)+36*(i%4)
+            var point: Vector2 = game.player_pos+axis*distance
+            if not World.walkable(point,radius,game.map_geometry): continue
+            if game.enemies.any(func(e):return point.distance_to(e.pos)<radius+e.radius+5): continue
+            game._spawn_enemy(kind,{"pos":point,"add":true,"elite":scenario==4,"telegraph":game.run_time>0})
+            break
+    if scenario==5:
+        game.boss_spawned = true
+        game.big_hater_presentation.entrance_at = game.run_time
+        game.combat_audio.begin_boss(game.run_time)
+
 func tick_inputs() -> void:
     # Feed the actual resolver, including mitigation, caps and shield ordering.
     var elapsed: float = game.run_time-origin
+    if scenario!=0:
+        if scenario in [1,2,3,4,6,7] and elapsed>=reinforcements:
+            reinforcements += 5.0
+            if game.enemies.size()<[0,6,16,5,2,0,3,3][scenario]: spawn_group()
+        if scenario==6 and elapsed>=1.36+step*2.0:
+            step+=1
+            game._deal_damage_to_player(game.max_hp*0.07)
+        if scenario==7 and step==0 and elapsed>=0.5:
+            step=1
+            game._deal_damage_to_player((game.shield+game.max_hp*0.13)/(1.0-game.hero.resist))
+        return
     if step == 0 and elapsed >= 1.36:
         step = 1
         if passive in ["too-sigma","so-back","T4"]:
@@ -198,7 +303,8 @@ func tick_inputs() -> void:
         if role == "tank": game._deal_damage_to_player(game.max_hp*0.12)
 
 func status() -> void:
-    if game.mode != "playing":
+    if game.mode not in ["playing","lost","won"]:
+        breakdown.hide()
         close()
         return
     var view: Vector2 = game.presentation.view
@@ -206,10 +312,14 @@ func status() -> void:
     lab_label.show()
     lab_label.position = start+Vector2(-230,-15)
     lab_label.size.x = 460
-    lab_label.text = "LAB   /   %s   /   %s" % ["COMBAT V2" if candidate else "BASELINE","DENSE" if dense else "NORMAL"]
+    lab_label.text = "LAB   /   %s   /   %s" % ["COMBAT V2" if candidate else "BASELINE",SCENARIOS[scenario].to_upper()]
     lab_label.text += "  /  SEED %d\nDMG %.0f   HIT %d   HEAL %.0f   BLOCK %.0f   LOST %.0f" % [scenario_seed,game.run_metrics.damage,game.primary_hits,game.run_metrics.healing,game.run_metrics.protection,waste]
-    var labels := ["R  RESET","C  SWAP","U  SOUND" if game.profile.settings.sound else "U  MUTED",
-        "T  REDUCED" if game.profile.settings.reducedMotion else "T  MOTION","F  SETUP"]
+    var labels := ["R  RESET","C  SWAP","B  REFILL","TAB  LIVE" if reviewing else "TAB  STATS","F  SETUP"]
+    breakdown.visible = reviewing
+    if reviewing:
+        breakdown.position = start+Vector2(-302,66)
+        breakdown.size = Vector2(604,360)
+        breakdown.text = report()
     var w := minf(110,(view.x-12)/5.0)
     for i in quick.size():
         quick[i].show()
@@ -220,12 +330,24 @@ func status() -> void:
 
 func key(code: int) -> bool:
     if game.combat_lab != self or game.mode not in ["playing","won","lost","paused"]: return false
+    if code==KEY_TAB:
+        reviewing = not reviewing
+        game._clear_touch()
+        status()
+        return true
+    if code==KEY_B:
+        if game.mode=="playing" and game.flex_time<=0 and not reviewing:
+            game.flex_lock = 0
+            game.aura = 100
+            recharge_count+=1
+        return true
     match code:
         KEY_N:
             scenario_seed += 1
             game.start_run(game.hero_index)
         KEY_R: game.start_run(game.hero_index)
         KEY_C:
+            last = snapshot()
             _compare()
             game.start_run(game.hero_index)
         KEY_U: game._toggle_sound()
@@ -239,3 +361,29 @@ func key(code: int) -> bool:
             panel._select(game.map_id)
         _: return false
     return true
+
+func snapshot() -> Dictionary:
+    var m: Dictionary = game.run_metrics
+    var lines := PackedStringArray()
+    for item in game.weapons:
+        lines.append("%s  %.0f" % [game.WEAPONS[item.id].name,damage.get(item.id,0)])
+    var procs := PackedStringArray()
+    for id in triggers: procs.append("%s ×%d" % [id,triggers[id]])
+    return {"title":"COMBAT V2" if candidate else "BASELINE","time":game.run_time-origin,
+        "dmg":m.damage,"hits":game.primary_hits,"flex":m.flex_damage,"heal":m.healing,"block":m.protection,
+        "control":control_hits,"weapons":"   /   ".join(lines),"triggers":"   /   ".join(procs),"refills":recharge_count}
+
+func report() -> String:
+    var now := snapshot()
+    var lines := PackedStringArray(["COMBAT REPORT    •    "+SCENARIOS[scenario].to_upper()+"    •    SEED "+str(scenario_seed)])
+    for data in [last,now]:
+        if data.is_empty():
+            lines.append("Press C to save this result and replay the other mode.")
+            continue
+        lines.append("%s    /    %.1fs    •    %d refills" % [data.title,data.time,data.refills])
+        lines.append("Damage %.0f    •    Primary %d    •    Flex %.0f    •    Control %d" % [data.dmg,data.hits,data.flex,data.control])
+        lines.append("Healing %.1f    •    Absorbed %.1f" % [data.heal,data.block])
+        lines.append(data.weapons)
+        lines.append("Triggers   "+(data.triggers if data.triggers!="" else "—"))
+        lines.append("")
+    return "\n".join(lines)

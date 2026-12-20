@@ -1,5 +1,6 @@
 extends RefCounted
 ## COMBAT_V2_EXPERIMENTAL. Run-local and driven exclusively by active time.
+const GUIDE := {}
 const GOLD := Color("ffda58")
 const MINT := Color("5effd3")
 const PINK := Color("ff83cc")

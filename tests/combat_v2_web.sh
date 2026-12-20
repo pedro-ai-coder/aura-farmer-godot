@@ -9,6 +9,7 @@ trap 'rm -rf "$stage"' EXIT
 out="$PWD/build/combat-v2"
 mkdir -p "$out"
 python3 tests/six_to_seven/review_export.py --stage "$stage/game" --target web --combat
+cp tests/passive_vfx_lab/scenario_builds.gd "$stage/game/scripts/review/combat_v2/scenario_builds.gd"
 sed -i 's/Combat Review/Combat V2 Review/' "$stage/game/project.godot"
 sed -i 's/combat_review/combat_v2_review,combat_review/;s|scripts/review/combat_v2/\*,||;s|include_filter="|include_filter="scripts/review/combat_v2/matrix.json,|' "$stage/game/export_presets.cfg"
 for action in --import --export-release; do
