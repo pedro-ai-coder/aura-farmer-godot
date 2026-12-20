@@ -18,7 +18,10 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 REVIEW_FEATURE=""
 REVIEW_ARGS=()
-if [[ "${ENEMY_ROSTER_REVIEW:-0}" == "1" ]]; then
+if [[ "${VERCEL_ENV:-}" == "preview" && "${VERCEL_GIT_COMMIT_REF:-}" == "feat/m0-4-combat-identity-v1" ]]; then
+    REVIEW_FEATURE="combat_review"
+    REVIEW_ARGS+=(--combat)
+elif [[ "${ENEMY_ROSTER_REVIEW:-0}" == "1" ]]; then
     if [[ -n "${VERCEL_ENV:-}" && "${VERCEL_ENV:-}" != "preview" ]]; then
         echo "ERROR: Enemy Roster Review requires the Vercel Preview environment." >&2
         exit 2

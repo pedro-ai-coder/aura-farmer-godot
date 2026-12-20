@@ -38,3 +38,5 @@ Read only task-relevant sections. Distinguish APPROVED, PROPOSED, EXPERIMENTAL, 
 - `./M0_1_HERO_ENTRANCE.md` records the candidate storyboard, asset provenance, handoff and rollback.
 
 - `ENEMY_ILLUSTRATED_REVIEW.md` records the private Package 003 source, review scope and the two Lab entry points.
+
+[Combat Identity V1](COMBAT_IDENTITY_V1.md) describes the M0.4 protected review controls, candidate provenance, preservation boundaries and reproduction commands.
