@@ -2880,11 +2880,9 @@ func _draw_hero_actor() -> void:
 func _safe_spot_context_label() -> String:
     # Presentation only. All progress/cooldown comes from active gameplay time.
     var nearby: float=RecoveryRulesScript.SAFE_RADIUS+34.0
-    if player_pos.distance_squared_to(RecoveryRulesScript.SAFE_SPOT)>nearby*nearby:return ""
-    var cooldown: float=maxf(0.0,safe_spot_ready_at-run_time)
-    if cooldown>0.0:return "RECOVERY %ds" % ceili(cooldown)
-    if safe_spot_charge>0.0:return "HEALING %d%%" % mini(100,floori(safe_spot_charge/2.0*100.0))
-    return "HEAL AVAILABLE" if hp<max_hp else ""
+    return PickupVisuals.safe_spot_context_label(
+        player_pos.distance_squared_to(RecoveryRulesScript.SAFE_SPOT), nearby,
+        safe_spot_ready_at, run_time, safe_spot_charge, hp, max_hp)
 
 func _draw_recovery() -> void:
     var point: Vector2 = RecoveryRulesScript.SAFE_SPOT

@@ -9,6 +9,7 @@ Headless Godot contract/smoke tests, Python checks, Node.js Web adapter tests an
 ## Key files
 
 - `./test_neon_menu_journey.gd` � isolated eleven-menu/six-viewport contrast, action-label fit, touch, Settings header, save editor, real held card input, simulation/profile isolation and live reduced-motion cancellation; optional native screenshots.
+- `./hud_v2/test_hud.gd` checks the Safe Spot wrapper and formatter against 12 boundary cases, including unchanged inputs and RNG.
 - `./test_playable_slice.gd` — menu, hero selection and basic playable integration smoke.
 - `./first_playable/test_factory_routes.gd` checks factory cover stops, line of sight and pursuit. `./first_playable/review_factory.gd` captures synthetic stills, comparative metrics and an automated ordinary opening run.
 - `./test_cpk_design_system.gd` / `./cpk_design_gallery.gd` — shared Theme contrast/state/focus/touch checks and native component review capture.
