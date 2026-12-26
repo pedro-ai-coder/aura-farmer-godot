@@ -22,3 +22,5 @@ For tasks requiring folder-level or cross-cutting context, consult the
 If the catalog has no matching route, use this guidance and the smallest necessary
 source files; do not load unrelated context or references by default.
 Routing is navigation only and never grants product or artistic approval.
+
+**Proposed and inactive.** Only after verified activation of the complete cross-repository operating policy may standing authorization replace individual PR consent for scoped technical maintenance, compliant integration and protected non-production previews. The designated publisher must confirm independent review, applicable checks and safe deployment triggers. Preserve gameplay, assets, production controls, authentication and cost limits. Partial adoption grants no authority. Stop delegated automation if authority lapses.
