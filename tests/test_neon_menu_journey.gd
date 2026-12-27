@@ -6,6 +6,47 @@ class ReviewRun extends "res://scripts/solo_run.gd":
     func _load_profile() -> void:profile=ProfileStoreScript.defaults()
     func _save_profile() -> void:pass
 
+func _verify_equipment(game: ReviewRun) -> void:
+    var ui = game.presentation
+    var icons = ui.item_icons
+    var weapons := game.weapons
+    var passives := game.passives
+    var state := [game.run_time,game.rng.state,game.profile,game.mode,game.selected_card_index,weapons,passives].duplicate(true)
+    var hammer := {"id":"ban-hammer","rarity":"common","level":2}
+    var cinema := {"id":"absolute-cinema","rarity":"rare","level":3}
+    var unknown := {"id":"missing-item","rarity":"common","level":2}
+    var fixtures := [hammer,cinema,unknown].duplicate(true)
+    var fallback = ui.IconRegistry.new({"schema_version":1,"icons":[]})
+    var captions := [
+        ["Ban Hammer","Absolute Cinema"],
+        ["⚒  Ban Hammer\nCOMMON  /  LV 2","★  Absolute Cinema\nRARE  /  LV 3"],
+        ["?  missing-item\nCOMMON  /  LV 2","★  Absolute Cinema\nRARE  /  LV 3"],
+        ["EMPTY WEAPON SLOT\n1 / 3","EMPTY PASSIVE SLOT\n1 / 5"]]
+    for width in [539,540]:
+        for step in range(4):
+            ui.item_icons = icons if step == 0 else fallback
+            game.weapons = []
+            game.passives = []
+            if step < 3:
+                game.weapons.append(unknown if step == 2 else hammer)
+                game.passives.append(cinema)
+            var height: float = ui._equipment(width)
+            var row := [width,step,height]
+            for i in range(2):
+                var slot: Dictionary = ui.equipment_slots[i*3]
+                var text: String = slot.label.text
+                var meta: String = slot.meta.text
+                expect(text == captions[step][i],"Equipment caption: "+text)
+                expect(meta == ["COMMON  /  LV 2","RARE  /  LV 3"][i],"Equipment metadata: "+meta)
+                expect(slot.image.visible == (step == 0) and slot.meta.visible == (step == 0),"Equipment visibility: "+text)
+                row.append([text,meta,slot.image.visible,slot.meta.visible,str(slot.panel.get_rect())])
+            print(JSON.stringify(row))
+            expect([hammer,cinema,unknown] == fixtures,"Equipment fixtures unchanged")
+            expect([game.run_time,game.rng.state,game.profile,game.mode,game.selected_card_index,weapons,passives] == state,"Equipment preserves run state")
+    ui.item_icons = icons
+    game.weapons = weapons
+    game.passives = passives
+
 func verify() -> void:
     var args:=OS.get_cmdline_user_args()
     var output: String=args[0] if args.size()>0 else ""
@@ -13,6 +54,7 @@ func verify() -> void:
     var extents: Array=[Vector2i(1920,1080),Vector2i(1600,900),Vector2i(1280,720),Vector2i(915,412),Vector2i(844,390),Vector2i(390,844)]
     if args.size()>2:extents=[Vector2i(int(args[1]),int(args[2]))]
     var game:=ReviewRun.new();root.add_child(game);game.set_process(false)
+    _verify_equipment(game)
     var skin=game.clean_cut_skin
     for extent in extents:
         root.size=extent;game.touch_device=extent.x<1000
