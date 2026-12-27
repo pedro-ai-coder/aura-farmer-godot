@@ -4,6 +4,7 @@ class ReviewRun extends "res://scripts/solo_run.gd":
     func _load_profile() -> void:profile=ProfileStoreScript.defaults()
     func _save_profile() -> void:pass
 func verify() -> void:
+    check_safe_spot_labels()
     var game:=ReviewRun.new();root.add_child(game);game.set_process(false)
     game.profile["settings"]["reducedMotion"]=true
     var skin=game.clean_cut_skin
@@ -207,3 +208,39 @@ func check_edges(skin,hud) -> void:
         expect(skin.equipment[i]["frame"].get_parent()==rail,"Eight independent slots belong to one centered rail")
         expect(is_equal_approx(skin.equipment[i]["frame"].position.y,4),"Weapons and passives share one baseline")
     expect(hud.weapon_group.text=="WEAPONS" and hud.passive_group.text=="PASSIVES","Three and five slots retain clear group labels")
+
+func check_safe_spot_labels() -> void:
+    # Distance along +X, charge, remaining cooldown, HP, expected label.
+    for row in [
+        [102.01, 0.0, 0.0, 50.0, ""],
+        [102.0, 0.0, 0.0, 50.0, "HEAL AVAILABLE"],
+        [80.0, 0.0, 0.0, 100.0, ""],
+        [80.0, 0.0, 0.0, 50.0, "HEAL AVAILABLE"],
+        [0.0, 0.001, 0.0, 50.0, "HEALING 0%"],
+        [0.0, 1.999, 0.0, 50.0, "HEALING 99%"],
+        [0.0, 2.1, 0.0, 50.0, "HEALING 100%"],
+        [0.0, 1.0, 0.001, 50.0, "RECOVERY 1s"],
+        [0.0, 1.0, 1.001, 50.0, "RECOVERY 2s"],
+        [0.0, 1.0, 0.0, 50.0, "HEALING 50%"],
+        [0.0, 0.0, -0.01, 50.0, "HEAL AVAILABLE"],
+        [103.0, 1.0, 90.0, 50.0, ""],
+    ]:
+        var game := ReviewRun.new()
+        var distance: float = row[0]
+        var point: Vector2 = game.RecoveryRulesScript.SAFE_SPOT + Vector2(distance, 0)
+        game.player_pos = point
+        game.run_time = 10.0
+        game.safe_spot_ready_at = game.run_time + row[2]
+        game.safe_spot_charge = row[1]
+        game.hp = row[3]
+        game.max_hp = 100.0
+        var rng_before: int = game.rng.state
+        var label := game.PickupVisuals.safe_spot_context_label(
+            distance * distance, 102.0, game.safe_spot_ready_at, game.run_time,
+            game.safe_spot_charge, game.hp, game.max_hp)
+        expect(label == row[4], "Safe Spot formatter " + str(row))
+        expect(game._safe_spot_context_label() == row[4], "Safe Spot wrapper " + str(row))
+        expect(game.player_pos == point and game.run_time == 10.0 and game.safe_spot_ready_at == 10.0 + row[2]
+            and game.safe_spot_charge == row[1] and game.hp == row[3] and game.max_hp == 100.0
+            and game.rng.state == rng_before, "Safe Spot preserves inputs and RNG " + str(row))
+        game.free()
