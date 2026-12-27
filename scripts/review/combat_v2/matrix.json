@@ -1,0 +1,624 @@
+{
+  "version": "0.2",
+  "source": "CPK_Combat_Synergy_Matrix_v0.1.xlsx",
+  "builds": {
+    "R1": {
+      "kit": "ranged",
+      "archetype": "Precision DPS",
+      "weapon_id": "no-cap",
+      "weapon_ids": [
+        "no-cap",
+        "ratio-blaster",
+        "brainrot-feed"
+      ],
+      "passive_ids": [
+        "main-character",
+        "terminally-online",
+        "timeline",
+        "its-over",
+        "absolute-cinema"
+      ],
+      "attributes": "Weapon damage; frequency; range",
+      "direct": "Scale lock shots with power",
+      "conditional": "Maintain line of sight",
+      "flex": "Lock and confirm Verdict",
+      "legendary_id": "absolute-cinema",
+      "legendary": "Absolute Cinema",
+      "experience": "Keep lock, reach three hits, finish priority targets",
+      "tradeoffs": "Less defense; target loss, LOS",
+      "risk": "Requires aligned enemies; secondary no proc",
+      "scenario": "Boss TTK; Verdict completion; damage taken",
+      "status": "EXPERIMENTAL"
+    },
+    "R2": {
+      "kit": "ranged",
+      "archetype": "Piercing lane",
+      "weapon_id": "no-cap",
+      "weapon_ids": [
+        "no-cap",
+        "ratio-blaster",
+        "brainrot-feed"
+      ],
+      "passive_ids": [
+        "no-cap-streak",
+        "timeline",
+        "terminally-online",
+        "main-character",
+        "big-meme"
+      ],
+      "attributes": "Pierce; range; damage",
+      "direct": "Streak extends lane",
+      "conditional": "Pierce a second enemy",
+      "flex": "Extra pierce extends lane",
+      "legendary_id": "no-cap",
+      "legendary": "Final Verdict (No Cap)",
+      "experience": "Line up enemies and create safe lanes",
+      "tradeoffs": "Alignment; misses; counter ambiguity",
+      "risk": "Requires aligned enemies; secondary no proc",
+      "scenario": "Targets per activation; lane clear; fifth-shot attribution",
+      "status": "EXPERIMENTAL"
+    },
+    "R3": {
+      "kit": "ranged",
+      "archetype": "Area controller",
+      "weapon_id": "brainrot-feed",
+      "weapon_ids": [
+        "brainrot-feed",
+        "no-cap",
+        "ratio-blaster"
+      ],
+      "passive_ids": [
+        "big-meme",
+        "main-character",
+        "terminally-online",
+        "caught-4k",
+        "six-to-seven"
+      ],
+      "attributes": "Area; frequency; movement",
+      "direct": "Expand delayed blasts",
+      "conditional": "Hold groups through delay",
+      "flex": "Slow casts risk missed Verdict",
+      "legendary_id": "brainrot-feed",
+      "legendary": "Infinite Scroll (Brainrot Feed)",
+      "experience": "Anticipate enemy clusters; delayed chain-like bursts",
+      "tradeoffs": "Moving enemies; no recursive chains",
+      "risk": "Moving targets can escape; range targeting not radius",
+      "scenario": "Area hits; missed impacts; proc rate",
+      "status": "EXPERIMENTAL"
+    },
+    "R4": {
+      "kit": "ranged",
+      "archetype": "Tempo / mobile turret",
+      "weapon_id": "ratio-blaster",
+      "weapon_ids": [
+        "ratio-blaster",
+        "no-cap",
+        "brainrot-feed"
+      ],
+      "passive_ids": [
+        "w-wifi",
+        "aura-viral",
+        "terminally-online",
+        "caught-4k",
+        "so-back"
+      ],
+      "attributes": "Frequency; positioning; emergency sustain",
+      "direct": "Shorten burst cycle",
+      "conditional": "Stay in zone or follow Viral",
+      "flex": "Time Viral around zone expiry",
+      "legendary_id": "ratio-blaster",
+      "legendary": "Comment Apocalypse (Ratio Blaster)",
+      "experience": "Rotate through Wi-Fi and exploit Flex windows",
+      "tradeoffs": "Leaving zone; strongest-only overlap; cap",
+      "risk": "Single target; aim/LOS; extra shots not procs",
+      "scenario": "Zone uptime; effective frequency; Flex weapon DPS",
+      "status": "EXPERIMENTAL"
+    },
+    "M1": {
+      "kit": "melee",
+      "archetype": "Combo brawler",
+      "weapon_id": "keyboard-warrior",
+      "weapon_ids": [
+        "keyboard-warrior",
+        "ban-hammer",
+        "touch-grass"
+      ],
+      "passive_ids": [
+        "let-him-cook",
+        "terminally-online",
+        "hands-on-sight",
+        "aura-viral",
+        "absolute-cinema"
+      ],
+      "attributes": "Stacks; frequency; proximity damage",
+      "direct": "Cook rewards connected pairs",
+      "conditional": "Connect twice before sweep",
+      "flex": "Open with Viral for faster chains",
+      "legendary_id": "absolute-cinema",
+      "legendary": "Absolute Cinema",
+      "experience": "Keep pressure and land all aimed Flex beats",
+      "tradeoffs": "Stacks expire; melee exposure",
+      "risk": "Locked facing; two strikes are one proc",
+      "scenario": "Stack uptime; landed beats; finisher; HP loss",
+      "status": "EXPERIMENTAL"
+    },
+    "M2": {
+      "kit": "melee",
+      "archetype": "Heavy disruptor",
+      "weapon_id": "ban-hammer",
+      "weapon_ids": [
+        "ban-hammer",
+        "keyboard-warrior",
+        "touch-grass"
+      ],
+      "passive_ids": [
+        "hands-on-sight",
+        "main-character",
+        "big-meme",
+        "terminally-online",
+        "thick-skin"
+      ],
+      "attributes": "Damage; area; stagger",
+      "direct": "Scale wide impacts",
+      "conditional": "Hold facing through windup",
+      "flex": "Use beats during hammer delay",
+      "legendary_id": "ban-hammer",
+      "legendary": "Perma Ban (Ban Hammer)",
+      "experience": "Break up packs and pressure bosses",
+      "tradeoffs": "Windup; shared stagger cap; no boss push",
+      "risk": "Windup; shared stagger budget; no boss push",
+      "scenario": "Interrupts; stagger; boss TTK; missed arcs",
+      "status": "EXPERIMENTAL"
+    },
+    "M3": {
+      "kit": "melee",
+      "archetype": "Mobile crowd control",
+      "weapon_id": "touch-grass",
+      "weapon_ids": [
+        "touch-grass",
+        "keyboard-warrior",
+        "ban-hammer"
+      ],
+      "passive_ids": [
+        "caught-4k",
+        "big-meme",
+        "terminally-online",
+        "hands-on-sight",
+        "six-to-seven"
+      ],
+      "attributes": "Movement; radius; frequency",
+      "direct": "Area extends slow coverage",
+      "conditional": "Keep moving across flanks",
+      "flex": "Keep targets in beat range",
+      "legendary_id": "touch-grass",
+      "legendary": "Go Outside (Touch Grass)",
+      "experience": "Sweep paths while circling hordes",
+      "tradeoffs": "Boss slow halved; proximity edge",
+      "risk": "Boss slow halved; no duration stat",
+      "scenario": "Slow uptime; enemies per arc; safe movement",
+      "status": "EXPERIMENTAL"
+    },
+    "M4": {
+      "kit": "melee",
+      "archetype": "Sustain fighter",
+      "weapon_id": "keyboard-warrior",
+      "weapon_ids": [
+        "keyboard-warrior",
+        "ban-hammer",
+        "touch-grass"
+      ],
+      "passive_ids": [
+        "homie-check",
+        "certified-w",
+        "built-different",
+        "terminally-online",
+        "w-squad"
+      ],
+      "attributes": "Effective healing; HP; frequency",
+      "direct": "Frequent pairs advance Homie once",
+      "conditional": "Take recoverable damage",
+      "flex": "Squad extends weapon pressure",
+      "legendary_id": "w-squad",
+      "legendary": "W Squad",
+      "experience": "Earn recovery by continuing to land hits",
+      "tradeoffs": "Full HP waste; lockout; less damage",
+      "risk": "Locked facing; two strikes are one proc",
+      "scenario": "Effective heal; overheal; hits during lockout",
+      "status": "EXPERIMENTAL"
+    },
+    "T1": {
+      "kit": "tank",
+      "archetype": "Shield juggernaut",
+      "weapon_id": "cope-shield",
+      "weapon_ids": [
+        "cope-shield",
+        "chad-hands",
+        "personal-space"
+      ],
+      "passive_ids": [
+        "cope-harder",
+        "certified-w",
+        "built-different",
+        "big-chad",
+        "w-squad"
+      ],
+      "attributes": "Shield grant; HP; protection",
+      "direct": "Support expands effective guard",
+      "conditional": "Spend Cope before refresh",
+      "flex": "Rampage can intercept Cope absorption",
+      "legendary_id": "w-squad",
+      "legendary": "W Squad",
+      "experience": "Stay in contact without relying on immunity",
+      "tradeoffs": "Shield cap; low offense; no shield-to-DPS conversion",
+      "risk": "Requires hit; own source refreshes; cap",
+      "scenario": "Absorption; waste; countershock source attribution",
+      "status": "EXPERIMENTAL"
+    },
+    "T2": {
+      "kit": "tank",
+      "archetype": "Countershock bruiser",
+      "weapon_id": "chad-hands",
+      "weapon_ids": [
+        "chad-hands",
+        "cope-shield",
+        "personal-space"
+      ],
+      "passive_ids": [
+        "main-character",
+        "terminally-online",
+        "built-different",
+        "thick-skin",
+        "no-u"
+      ],
+      "attributes": "HP; mitigation; damage; reactive weaken",
+      "direct": "Health buffers contact",
+      "conditional": "Survive qualifying HP loss",
+      "flex": "Full shielding can delay No U",
+      "legendary_id": "no-u",
+      "legendary": "No U",
+      "experience": "Time Flex to absorb threats, retaliate after HP loss",
+      "tradeoffs": "Fully absorbed hits don't trigger No U; fatal hits",
+      "risk": "Third-success base 0.62P; one proc",
+      "scenario": "No U eligibility; shield absorption; boss TTK",
+      "status": "EXPERIMENTAL"
+    },
+    "T3": {
+      "kit": "tank",
+      "archetype": "Space denial",
+      "weapon_id": "personal-space",
+      "weapon_ids": [
+        "personal-space",
+        "cope-shield",
+        "chad-hands"
+      ],
+      "passive_ids": [
+        "big-meme",
+        "terminally-online",
+        "built-different",
+        "certified-w",
+        "big-chad"
+      ],
+      "attributes": "Area; frequency; shields",
+      "direct": "Area extends weaken reach",
+      "conditional": "Keep threats inside pulses",
+      "flex": "Slam inside weakened packs",
+      "legendary_id": "personal-space",
+      "legendary": "My Aura, My Rules (Personal Space)",
+      "experience": "Maintain a protective perimeter",
+      "tradeoffs": "Weaken requires hits; cap; boss behavior verify",
+      "risk": "No hit = no weaken; shield cap",
+      "scenario": "Weaken uptime; effective prevention; shield waste",
+      "status": "EXPERIMENTAL"
+    },
+    "T4": {
+      "kit": "tank",
+      "archetype": "Last stand",
+      "weapon_id": "cope-shield",
+      "weapon_ids": [
+        "cope-shield",
+        "chad-hands",
+        "personal-space"
+      ],
+      "passive_ids": [
+        "built-different",
+        "thick-skin",
+        "so-back",
+        "main-character",
+        "too-sigma"
+      ],
+      "attributes": "HP; mitigation; threshold recovery",
+      "direct": "Health scales emergency capacity",
+      "conditional": "Cross both thresholds alive",
+      "flex": "Guard before lethal contact",
+      "legendary_id": "too-sigma",
+      "legendary": "Too Sigma to Fall",
+      "experience": "Recover from near-death and stabilize",
+      "tradeoffs": "Nonfatal threshold; shared cap; cooldown; no revive",
+      "risk": "Requires hit; own source refreshes; cap",
+      "scenario": "Threshold order; effective recovery; deaths",
+      "status": "EXPERIMENTAL"
+    }
+  },
+  "weapons": {
+    "ratio-blaster": {
+      "identity": "Fast single-target fire",
+      "legendary": "Comment Apocalypse",
+      "transformation": "Every fourth activation: two secondary 0.10P × R shots",
+      "risk": "Single target; aim/LOS; extra shots not procs"
+    },
+    "no-cap": {
+      "identity": "Line clearing and positioning",
+      "legendary": "Final Verdict",
+      "transformation": "Line detonates after 0.7 s for 0.25P × R",
+      "risk": "Requires aligned enemies; secondary no proc"
+    },
+    "brainrot-feed": {
+      "identity": "Delayed area burst at fixed position",
+      "legendary": "Infinite Scroll",
+      "transformation": "Three delayed side impacts, 0.15P × R each; at most one secondary hit per target",
+      "risk": "Moving targets can escape; range targeting not radius"
+    },
+    "keyboard-warrior": {
+      "identity": "Rapid close combat",
+      "legendary": "Caps Lock",
+      "transformation": "Every third activation: extra 120 U / 0.25P × R arc",
+      "risk": "Locked facing; two strikes are one proc"
+    },
+    "ban-hammer": {
+      "identity": "Heavy hit; 40 U push; 15 boss stagger",
+      "legendary": "Perma Ban",
+      "transformation": "Delayed 220 U fissure for 0.30P × R",
+      "risk": "Windup; shared stagger budget; no boss push"
+    },
+    "touch-grass": {
+      "identity": "Wide control sweep",
+      "legendary": "Go Outside",
+      "transformation": "Every third activation: 150 U circle; ×1.25 damage; 25% slow 2 s",
+      "risk": "Boss slow halved; no duration stat"
+    },
+    "cope-shield": {
+      "identity": "Attack-linked protection",
+      "legendary": "Unbothered",
+      "transformation": "Every third successful strike: 5% caster max HP × S/100 ally shield, 3 s, 140 U",
+      "risk": "Requires hit; own source refreshes; cap"
+    },
+    "chad-hands": {
+      "identity": "Close sustained offense",
+      "legendary": "Gigachad Moment",
+      "transformation": "Third-success slam adds 0.20P × R, reaches 140 U",
+      "risk": "Third-success base 0.62P; one proc"
+    },
+    "personal-space": {
+      "identity": "Defensive crowd control",
+      "legendary": "My Aura, My Rules",
+      "transformation": "Every second pulse: 4% caster max HP × S/100 shield, 3 s, 160 U",
+      "risk": "No hit = no weaken; shield cap"
+    }
+  },
+  "passives": {
+    "main-character": {
+      "action": "KEEP",
+      "role": "All",
+      "interaction": "Weapon damage",
+      "condition": "Always; weapon only",
+      "limit": "No direct support/Flex damage",
+      "presentation": "unchanged"
+    },
+    "terminally-online": {
+      "action": "KEEP",
+      "role": "All",
+      "interaction": "Frequency",
+      "condition": "Always; cap +100%",
+      "limit": "No passive or Flex clock acceleration",
+      "presentation": "unchanged"
+    },
+    "built-different": {
+      "action": "KEEP",
+      "role": "All",
+      "interaction": "Max HP",
+      "condition": "Heal added capacity only",
+      "limit": "More absolute HP-scaled shield/heal",
+      "presentation": "unchanged"
+    },
+    "thick-skin": {
+      "action": "KEEP",
+      "role": "All",
+      "interaction": "Mitigation",
+      "condition": "Multiplicative; normal ceiling 60%",
+      "limit": "Before shields",
+      "presentation": "unchanged"
+    },
+    "caught-4k": {
+      "action": "KEEP",
+      "role": "All",
+      "interaction": "Move speed",
+      "condition": "Overall movement bonus cap +60%",
+      "limit": "Positional uptime; not damage conversion",
+      "presentation": "unchanged"
+    },
+    "big-meme": {
+      "action": "KEEP",
+      "role": "All",
+      "interaction": "Area radius",
+      "condition": "Area geometry only",
+      "limit": "Do not infer projectile travel or healing radius",
+      "presentation": "unchanged"
+    },
+    "timeline": {
+      "action": "KEEP",
+      "role": "Ranged",
+      "interaction": "Range",
+      "condition": "Ranged reach; projectile speed adapts",
+      "limit": "Not an area-radius bonus",
+      "presentation": "unchanged"
+    },
+    "hands-on-sight": {
+      "action": "KEEP",
+      "role": "Melee",
+      "interaction": "Proximity damage",
+      "condition": "Actual hit within 150 U",
+      "limit": "Outer edge may cease to qualify",
+      "presentation": "unchanged"
+    },
+    "cope-harder": {
+      "action": "KEEP",
+      "role": "Tank",
+      "interaction": "Shield grant",
+      "condition": "Existing shield sources; cap",
+      "limit": "No shield on its own",
+      "presentation": "unchanged"
+    },
+    "certified-w": {
+      "action": "KEEP",
+      "role": "All",
+      "interaction": "Heal/shield grant",
+      "condition": "Existing support; can multiply Cope Harder",
+      "limit": "No recovery without source",
+      "presentation": "unchanged"
+    },
+    "get-ratiod": {
+      "action": "FUTURE_ONLY",
+      "role": "Ranged",
+      "interaction": "Target vulnerability",
+      "condition": "3 primary hits / 4 s; debuff 4 s; CD 6 s",
+      "limit": "Exposed strongest only",
+      "presentation": "unchanged"
+    },
+    "no-cap-streak": {
+      "action": "REFINE",
+      "role": "Ranged",
+      "interaction": "Pierce / damage",
+      "condition": "Nontravelling AoE damage-only clause",
+      "limit": "Mixed activation/AoE semantics verify",
+      "presentation": "Telegraph fifth activation and trace empowered shots"
+    },
+    "w-wifi": {
+      "action": "REFINE",
+      "role": "Ranged",
+      "interaction": "Frequency",
+      "condition": "Every 12 s; stationary 160 U zone for 4 s",
+      "limit": "Strongest with Aura Goes Viral",
+      "presentation": "Show zone eligibility and winning haste"
+    },
+    "let-him-cook": {
+      "action": "KEEP",
+      "role": "Melee",
+      "interaction": "Stacked damage",
+      "condition": "Expires 3 s after last hit",
+      "limit": "Primary counter ambiguity",
+      "presentation": "unchanged"
+    },
+    "ego-check": {
+      "action": "FUTURE_ONLY",
+      "role": "Melee",
+      "interaction": "Target vulnerability",
+      "condition": "4 primary hits / 5 s; debuff 4 s; CD 8 s",
+      "limit": "Exposed strongest only",
+      "presentation": "unchanged"
+    },
+    "homie-check": {
+      "action": "KEEP",
+      "role": "Melee",
+      "interaction": "Healing",
+      "condition": "8 primary hits; 6 s lockout; 140 U",
+      "limit": "No accumulation in lockout; effective healing only",
+      "presentation": "unchanged"
+    },
+    "uno-reverse": {
+      "action": "FUTURE_ONLY",
+      "role": "Tank",
+      "interaction": "Counter damage",
+      "condition": "10% max HP premitigation direct damage / 6 s; CD 6 s",
+      "limit": "No transfers/hazards",
+      "presentation": "unchanged"
+    },
+    "big-chad": {
+      "action": "REFINE",
+      "role": "Tank",
+      "interaction": "Shield",
+      "condition": "Every 10 s; 160 U; lasts 4 s",
+      "limit": "Equivalent sources refresh",
+      "presentation": "Track periodic shield separately"
+    },
+    "its-over": {
+      "action": "KEEP",
+      "role": "All",
+      "interaction": "Conditional damage",
+      "condition": "Target below 30% HP",
+      "limit": "No auto execute",
+      "presentation": "unchanged"
+    },
+    "brainrot-rain": {
+      "action": "FUTURE_ONLY",
+      "role": "All",
+      "interaction": "Secondary AoE",
+      "condition": "10 s; target within 320 U; seeded warning",
+      "limit": "Max 2 hits/target/cast",
+      "presentation": "unchanged"
+    },
+    "aura-viral": {
+      "action": "REFINE",
+      "role": "All",
+      "interaction": "Frequency",
+      "condition": "Successful Flex; 180 U; 5 s",
+      "limit": "Strongest with Wi-Fi; no recharge",
+      "presentation": "Name winning source during overlap"
+    },
+    "take-l": {
+      "action": "FUTURE_ONLY",
+      "role": "All",
+      "interaction": "Damage transfer",
+      "condition": "180 U; max 15% caster HP/5 s; off below 25%",
+      "limit": "No recursion; future co-op",
+      "presentation": "unchanged"
+    },
+    "so-back": {
+      "action": "REFINE",
+      "role": "All",
+      "interaction": "Emergency sustain",
+      "condition": "Nonfatal crossing below 30%; CD 45 s",
+      "limit": "No revive or fatal prevention",
+      "presentation": "Live recovery shield balance"
+    },
+    "six-to-seven": {
+      "action": "KEEP",
+      "role": "All",
+      "interaction": "Secondary AoE",
+      "condition": "7 primary hits across weapons; 2 s lockout",
+      "limit": "Counter freezes; no secondary loop",
+      "presentation": "unchanged"
+    },
+    "absolute-cinema": {
+      "action": "REFINE",
+      "role": "All",
+      "interaction": "Weapon damage",
+      "condition": "One legendary right",
+      "limit": "Does not amplify Flex-generated damage/support",
+      "presentation": "Frame active Flex weapon window"
+    },
+    "w-squad": {
+      "action": "REFINE",
+      "role": "All",
+      "interaction": "Support / weapon damage",
+      "condition": "200 U on Flex",
+      "limit": "One legendary right; no Flex recharge",
+      "presentation": "Time the post-cast weapon bonus"
+    },
+    "too-sigma": {
+      "action": "REFINE",
+      "role": "All",
+      "interaction": "Emergency shield",
+      "condition": "Nonfatal crossing below 25%; 5 s; CD 60 s; 200 U",
+      "limit": "No revive; shield cap",
+      "presentation": "Separate last stand balance"
+    },
+    "no-u": {
+      "action": "KEEP",
+      "role": "All",
+      "interaction": "Reactive weaken / damage",
+      "condition": "Surviving positive HP loss; ready at acquisition; 15 s CD",
+      "limit": "No full shield/fatal trigger; future-born weaken unresolved",
+      "presentation": "unchanged"
+    }
+  }
+}

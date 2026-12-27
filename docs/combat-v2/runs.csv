@@ -1,0 +1,11 @@
+mode_config,seed,hero,mode,seconds,level,kills,choices,boss,healing,flexes,weapon_ids,passive_ids
+BASELINE,451,sigma,lost,154.7,8,125,7,False,0.0,1,no-cap brainrot-feed,caught-4k
+BASELINE,451,cool-kid,lost,542.45,23,607,23,False,404.013,7,keyboard-warrior touch-grass ban-hammer,main-character built-different aura-viral
+BASELINE,451,alpha,lost,402.45,18,445,18,False,249.807,4,cope-shield chad-hands personal-space,caught-4k
+BASELINE,452,alpha,lost,544.883,21,624,21,False,642.927,6,cope-shield chad-hands personal-space,certified-w
+BASELINE,453,alpha,lost,279.283,13,278,12,False,206.12,3,cope-shield personal-space chad-hands,caught-4k
+COMBAT_V2_EXPERIMENTAL,451,sigma,lost,153.817,9,124,8,False,20.88,1,no-cap brainrot-feed,caught-4k
+COMBAT_V2_EXPERIMENTAL,451,cool-kid,lost,542.45,23,607,23,False,404.013,7,keyboard-warrior touch-grass ban-hammer,main-character built-different aura-viral
+COMBAT_V2_EXPERIMENTAL,451,alpha,lost,868.7,24,795,24,True,779.226,8,cope-shield chad-hands personal-space,caught-4k thick-skin certified-w main-character
+COMBAT_V2_EXPERIMENTAL,452,alpha,lost,887.717,24,752,24,True,865.075,9,cope-shield chad-hands personal-space,caught-4k certified-w big-chad
+COMBAT_V2_EXPERIMENTAL,453,alpha,lost,291.2,14,313,13,False,235.952,3,cope-shield personal-space chad-hands,caught-4k

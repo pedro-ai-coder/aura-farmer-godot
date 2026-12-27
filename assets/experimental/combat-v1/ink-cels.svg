@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="480" viewBox="0 0 800 480">
+<!-- CANDIDATE. Five individually drawn exposures per row, 160px grid.
+     Verdict: closing sights / shear / split / cross cut / dissipation. -->
+<g stroke="#160e31" stroke-width="4" stroke-linejoin="round" fill="#93fbff">
+ <path d="M20 50L73 77 65 56 85 76 147 61 87 85 98 105 76 85 12 103 58 79Z"/>
+ <path fill="#fffdf1" d="M78 14L86 74 75 137 74 74Z"/>
+ <g transform="translate(160)">
+  <path d="M138 3L92 80 114 66 44 139 68 90 44 104Z"/>
+  <path fill="#ff469a" d="M28 34L75 66 78 79 38 63 48 62ZM86 82L140 107 110 102 121 118Z"/>
+  <path fill="#fffef0" stroke="none" d="M120 28L80 85 92 77 54 119 80 79 71 83Z"/>
+ </g>
+ <g transform="translate(320)">
+  <path fill="#ff469a" d="M5 72L59 69 44 35 76 63 100 48 95 69 154 71 106 86 122 131 80 99 53 117 61 89Z"/>
+  <path d="M134 6L87 77 108 70 27 154 67 86 47 93Z"/>
+  <path fill="white" stroke="none" d="M31 74L72 72 115 30 88 74 135 73 83 84 46 133 74 84Z"/>
+ </g>
+ <g transform="translate(480)">
+  <path d="M151 10L95 62 91 56ZM12 151L53 92 70 91ZM11 66L60 76 43 79ZM108 82L150 98 122 96Z"/>
+  <path fill="#fffdf1" d="M76 37L88 69 104 69 84 84 81 110 74 86 55 79 73 72Z"/>
+ </g>
+ <g transform="translate(640)">
+  <path stroke-width="2" d="M142 6L126 34 119 32ZM6 153L21 130 29 126ZM30 50L16 43 36 44ZM121 109L148 118 132 118Z"/>
+ </g>
+</g>
+<!-- CTRL: switch bottom-out and a bent return-arrow, then broken scanlines. -->
+<g transform="translate(0 160)" stroke="#100d2b" stroke-width="5" stroke-linejoin="round" fill="#1be6ff">
+ <path d="M12 74L89 65 103 73 133 80 98 87 88 95 2 89 71 82Z"/>
+ <path d="M91 46L111 43 122 57 102 62ZM99 99L122 105 110 120 90 115Z" fill="#ff469a"/>
+ <g transform="translate(160)">
+  <path d="M9 65H62V38H88V14L150 80 88 146V119H57V93H8L45 80Z"/>
+  <path fill="#fff" stroke="none" d="M79 55L89 54 89 39 130 80 91 119 91 100 79 99 108 80Z"/>
+ </g>
+ <g transform="translate(320)">
+  <path fill="#ff469a" d="M17 100L51 89 51 24H95V58H105V30L155 84 98 141V117H46V106Z"/>
+  <path d="M15 27H78V63H96V39L140 82 96 126V101H34V42Z"/>
+  <path fill="#fff" stroke="none" d="M48 38H66V73H106V64L124 82 106 100V90H48Z"/>
+ </g>
+ <g transform="translate(480)">
+  <path d="M20 24H63V59H43V46H20ZM82 57H121L114 42 150 74H100ZM74 89H138L96 128 100 106H74Z"/>
+  <path fill="#ff469a" d="M7 67H65V78H7ZM43 104H62V122H43Z"/>
+ </g>
+ <g transform="translate(640)">
+  <path stroke-width="2" d="M8 16H43V22H8ZM120 33H139V48H120ZM92 126H149V132H92ZM52 107H69V115H52Z"/>
+ </g>
+</g>
+<!-- Rampage: compacted ground, lift, split debris, dust plumes, trailing chips. -->
+<g transform="translate(0 320)" stroke="#1c1225" stroke-width="4" stroke-linejoin="round" fill="#ff8825">
+ <path d="M8 94L52 76 38 64 79 77 120 66 106 80 154 94 99 90 80 103 55 89Z"/>
+ <path stroke="none" fill="#fff2b0" d="M29 88L78 80 133 88 82 94Z"/>
+ <g transform="translate(160)">
+  <path d="M6 97L24 79 7 42 52 73 40 27 78 78 127 21 107 75 153 38 137 80 154 102 99 87 80 112 56 88Z"/>
+  <path fill="#ffe45e" d="M18 88L50 81 33 65 78 86 129 63 114 84 144 95 92 89 79 100 66 90Z"/>
+ </g>
+ <g transform="translate(320)">
+  <path d="M3 96Q2 79 16 81Q5 70 20 61L8 32 40 65 38 44 63 85 78 101 36 92Q14 108 3 96ZM85 102L108 68 125 35 121 72 151 52 142 71Q155 72 150 84Q163 103 126 100L113 95Z"/>
+  <path fill="#fff2b0" d="M14 93L29 85 24 74 55 91 25 89ZM99 93L139 77 133 88 144 95Z"/>
+  <path fill="#ffc030" d="M50 12L66 18 63 33 47 30ZM94 33L110 27 108 43 92 48Z"/>
+ </g>
+ <g transform="translate(480)">
+  <path fill="#ffcf69" d="M13 68Q30 49 40 80Q57 78 57 97Q43 89 34 99Q5 107 5 88L18 90Q1 83 13 68ZM102 97Q101 76 122 80Q137 55 152 77L138 85Q163 91 143 105L128 99Z"/>
+  <path d="M8 32L19 26 26 42 16 50ZM124 23L141 19 135 33 127 33Z"/>
+ </g>
+ <g transform="translate(640)">
+  <path stroke-width="2" fill="#ffcd55" d="M5 93L14 86 27 93 47 94 26 99ZM103 96L135 88 151 96 131 100ZM10 67L14 55 20 69ZM143 51L154 40 153 56Z"/>
+ </g>
+</g>
+</svg>
