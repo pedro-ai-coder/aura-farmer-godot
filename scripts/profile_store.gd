@@ -6,6 +6,7 @@ const SAVE_KEY := "aura-farmer:profile:v2"
 const LEGACY_KEY := "aura-farmer:profile:v1"
 const PATH := "user://profile_v2.json"
 const SLICE_PATH := "user://godot_slice_profile_v1.json"
+const RESULT_HISTORY_LIMIT: int = 40
 const HEROES := ["sigma", "cool-kid", "alpha"]
 const CHARACTER_IDS := ["sigma", "nerd", "six-seven", "cool-kid", "ohio", "rizzler", "alpha", "fanum", "beta"]
 
@@ -60,7 +61,7 @@ static func read_data(v2: Variant, legacy: Variant = null, slice: Variant = null
                 var result := normalize_result(row)
                 if not result.is_empty(): unique[result["id"]] = result
         var values := unique.values()
-        profile["results"] = values.slice(maxi(0, values.size() - 40))
+        profile["results"] = values.slice(maxi(0, values.size() - RESULT_HISTORY_LIMIT))
         for key in ["xp", "wins", "runs", "total_kills"]: profile[key] = _number(v2.get(key))
         profile["best_wave"] = clampi(int(_number(v2.get("best_wave"))), 1, 5)
         var settings := _dictionary(v2.get("settings"))
@@ -92,7 +93,7 @@ static func record(profile: Dictionary, value: Dictionary, mode: String) -> Dict
         if previous["id"] == result["id"]: return profile
     var next := profile.duplicate(true)
     next["results"].append(result)
-    if next["results"].size() > 40: next["results"].pop_front()
+    if next["results"].size() > RESULT_HISTORY_LIMIT: next["results"].pop_front()
     next["runs"] = int(next["runs"]) + 1
     next["wins"] = int(next["wins"]) + (1 if result["won"] else 0)
     next["xp"] = float(next["xp"]) + float(result["xp"])
