@@ -510,6 +510,12 @@ func _cards(rect: Rect2) -> void:
         card_scroll.set_deferred("scroll_vertical",int(game.offer_buttons[game.selected_card_index].position.y))
     last_selected = game.selected_card_index
 
+static func _equipment_meta(rarity: String, level: int) -> String:
+    return "%s  /  LV %d" % [rarity.to_upper(), level]
+
+static func _equipment_caption(item_name: String, fallback_icon: String, has_texture: bool, metadata: String) -> String:
+    return item_name if has_texture else "%s  %s\n%s" % [fallback_icon, item_name, metadata]
+
 func _equipment(width: float) -> float:
     # Fixed empty slots communicate capacity without inventing equipment or effects.
     var columns := 3 if width >= 540 else 2
@@ -541,8 +547,9 @@ func _equipment(width: float) -> float:
             label.text = "EMPTY %s SLOT\n%d / %d" % ["WEAPON" if is_weapon else "PASSIVE",index+1,3 if is_weapon else 5]
         else:
             var data: Dictionary = catalog.get(item["id"],{})
-            label.text = data.get("name",item["id"]) if image.visible else "%s  %s\n%s  /  LV %d" % [data.get("icon","?"),data.get("name",item["id"]),str(item["rarity"]).to_upper(),int(item["level"])]
-            meta.text = "%s  /  LV %d" % [str(item["rarity"]).to_upper(),int(item["level"])]
+            var metadata := _equipment_meta(str(item["rarity"]), int(item["level"]))
+            label.text = _equipment_caption(data.get("name",item["id"]), data.get("icon","?"), image.visible, metadata)
+            meta.text = metadata
         _place(label,Rect2(58 if image.visible else 12,10,tile_width-(70 if image.visible else 24),tile_height-(62 if image.visible else 20)))
         _place(meta,Rect2(12,tile_height-44,tile_width-24,36))
     var height := passive_y+36.0+ceili(5.0/columns)*(tile_height+gap)
