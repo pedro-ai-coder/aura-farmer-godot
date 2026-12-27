@@ -1683,6 +1683,8 @@ func _fire_weapons(dt: float) -> void:
             if hero["id"] == "sigma" and flex_time > 0.0:
                 pierce += 1
             _queue_player_shot(weapon_id, heading, power, reach, pierce)
+            if streak and weapon_id == "ratio-blaster" and weapon_presentation != null and weapon_presentation.sigma_feed:
+                weapon_presentation.marked.append(player_shots.back())
             if legendary and weapon_id == "ratio-blaster" and count % 4 == 0:
                 _queue_player_shot(weapon_id, heading, secondary_power * 0.10 / 0.20, reach, 1, false, 0.08)
                 _queue_player_shot(weapon_id, heading, secondary_power * 0.10 / 0.20, reach, 1, false, 0.16)
