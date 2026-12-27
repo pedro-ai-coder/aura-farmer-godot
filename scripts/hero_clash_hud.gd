@@ -364,12 +364,23 @@ func sync_data() -> void:
     var current: String="active" if active_flex else "ready" if ready else "recovery" if recovering else "charging" if game.aura>=0 else "disabled"
     if game.hp<=0.0:current="disabled"
     var progress: float=1.0 if active_flex or ready else 0.0 if recovering or current=="disabled" else game.aura/100.0
+    if game.signature != null:
+        if active_flex: progress = game.flex_time / float(game.hero.duration)
+        elif recovering: progress = game.aura/100.0
     skin.aura_arc.show_state(progress,current,skin.state(game.flex_button) in ["pressed","focus","hover"],bool(game.profile["settings"].get("reducedMotion",false)))
     skin.aura_arc.set_identity(str(game.hero["id"]))
-    skin.flex_title.add_theme_color_override("font_color",GOLD if ready else PAPER)
+    if game.signature != null:
+        skin.flex_title.text = game.signature.hud(game) if active_flex else "FLEX"
+        skin.flex_title.add_theme_color_override("font_color",game.signature.COLORS[game.hero.id] if active_flex or ready else PAPER)
+    else:
+        skin.flex_title.text = "FLEX"
+        skin.flex_title.add_theme_color_override("font_color",GOLD if ready else PAPER)
     skin.flex_status.text="READY" if ready else "ACTIVE %.1fs" % game.flex_time if active_flex else "LOCK %.0fs" % game.flex_lock if recovering else "AURA %d%%" % int(game.aura)
     skin.flex_status.add_theme_color_override("font_color",GOLD if ready else Color("6ff3df") if active_flex else PAPER)
-    skin.fit_line(skin.flex_status,17)
+    if game.signature != null:
+        skin.flex_status.add_theme_font_size_override("font_size",17 if active_flex else 18)
+        skin.fit_line(skin.flex_title,15)
+    skin.fit_line(skin.flex_status,13 if game.signature != null else 17)
     skin.flex_caption.text=str(game.hero["flex"]).to_upper();skin.fit_line(skin.flex_caption,16 if compact or desktop else 18)
     var caption_alpha: float=0.72 if desktop and current=="charging" else 1.0
     ability_plate.modulate=Color(1,1,1,caption_alpha);skin.flex_caption.modulate=ability_plate.modulate
