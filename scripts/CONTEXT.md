@@ -82,3 +82,5 @@ bash scripts/validate.sh
 - Wave music streams start at the beginning of their authored loop on Web. The Godot Sample position can exceed one loop. Native playback keeps the position-based handoff.
 
 - Ordinary gameplay binds the approved roster through `review/illustrated_enemy_art.gd`. The gallery, F8 comparison and historical `review/enemy_v2.gd` Lab remain opt-in QA features.
+
+The [Combat Review adapter](review/combat_v1/signature.gd) reads resolved Solo events. The [Lab](review/combat_v1/lab.gd) uses the map screen and an isolated profile. Only the exact M0.4 Vercel Preview branch or explicit editor argument enables these candidates. See [review instructions](../docs/COMBAT_IDENTITY_V1.md).

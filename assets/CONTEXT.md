@@ -26,3 +26,5 @@ Keep candidates separate from approved immutable sources. Verify relevant manife
 - `./audio/big-hater-v1/SOURCE.md` records the synthesis source, rights provenance and PCM hashes for the Big Hater candidate cues.
 
 - The approved 16 runtime atlases and frame manifest are in `art-candidates/enemies/illustrated-v1/`. Both ordinary and review builds check their bytes and combat bindings.
+
+The protected Combat Review stages the [candidate manifest](experimental/combat-v1/manifest.json), original impact cels and exact experimental Batch 01 textures. Standard exports exclude both candidate folders.
