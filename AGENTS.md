@@ -24,3 +24,5 @@ source files; do not load unrelated context or references by default.
 Routing is navigation only and never grants product or artistic approval.
 
 **Proposed and inactive.** Only after verified activation of the complete cross-repository operating policy may standing authorization replace individual PR consent for scoped technical maintenance, compliant integration and protected non-production previews. The designated publisher must confirm independent review, applicable checks and safe deployment triggers. Preserve gameplay, assets, production controls, authentication and cost limits. Partial adoption grants no authority. Stop delegated automation if authority lapses.
+
+Apply the 2026-12-27 engineering review policy independently of standing authorization. A separate non-author reviewer inspects the exact diff, tests and acceptance criteria without changing the candidate. Record actual isolation and repeat affected review on head changes. Require relevant tests and passing applicable GitHub Actions checks within included quota. Preserve specialized high-risk validation. Documentation alone requires no runtime tests or dedicated QA host.
