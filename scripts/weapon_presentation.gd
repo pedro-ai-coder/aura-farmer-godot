@@ -20,6 +20,9 @@ var gesture_cursor:=0
 var impact_cursor:=0
 var emitted_contacts:=0
 var audio_feedback
+const Ink = preload("res://scripts/combat_ink.gd")
+const FEED_TINT := Color("c483ff")
+var sigma_feed := false
 var cap_atlas: Texture2D
 var cap_region:=Rect2()
 ## Local to the approved Sigma release cell 42. Text-free cap and its short
@@ -27,6 +30,7 @@ var cap_region:=Rect2()
 const CAP_REGION:=Rect2(126,41,44,32)
 
 func prepare_identity(hero_id: String, appearance: String, sheets) -> void:
+    sigma_feed = hero_id == "sigma" and appearance == "original"
     cap_atlas=null;cap_region=Rect2()
     if hero_id!="sigma" or appearance!="original":return
     var entry: Dictionary=sheets.manifest[sheets.slug(hero_id,appearance)]
@@ -177,6 +181,13 @@ func draw_ground(canvas: CanvasItem, pending: Array, clock: float, reduced: bool
             if half<PI and not warning:
                 canvas.draw_line(center,center+facing.rotated(-half)*radius,Color(color,0.20*fade),1.0)
                 canvas.draw_line(center,center+facing.rotated(half)*radius,Color(color,0.20*fade),1.0)
+        if sigma_feed and area["id"] == "brainrot-feed" and area.shape != "line":
+            var u := 0.80 if reduced else clampf(age/0.18,0,1)
+            sprite(canvas,Art.TEXTURES["brainrot-feed"],center+Vector2(0,-16),Vector2(32,38),0,Color(Color.WHITE,fade))
+            for i in 4:
+                var pos := center+Vector2.from_angle(PI*0.5*i+0.4)*(radius*0.62 if age < 0 else radius*(0.39+u*0.4))
+                Ink.type(canvas,pos,["#","?!","@","xD"][i],14,Color(FEED_TINT,fade),0.22 if i%2 else -0.22)
+            continue
         if area["id"]=="brainrot-feed":
             sprite(canvas,Art.TEXTURES["brainrot-feed"],center+Vector2(0,-16),Vector2(26,32),0,Color(1,1,1,fade))
             if not warning:
@@ -261,6 +272,9 @@ func draw_impacts(canvas: CanvasItem, clock: float, reduced: bool) -> void:
         var fade:=clampf(1.0-age/0.18,0,1)
         if event["blocked"]:
             canvas.draw_arc(point,10,0,TAU,16,Color("4ea3ff",fade),2.5);continue
+        if sigma_feed and id == "brainrot-feed":
+            Ink.type(canvas,point,"?!",18,Color(FEED_TINT,fade),0.18)
+            continue
         var cell:=0 if id in ["no-cap","ban-hammer","chad-hands"] else 1 if id in ["ratio-blaster","keyboard-warrior","touch-grass"] else 2
         var extent:=(30.0 if id in ["ban-hammer","chad-hands"] else 23.0)*float(event["weight"])
         if not reduced:extent*=1.0+0.18*sin(clampf(age/0.18,0,1)*PI)
