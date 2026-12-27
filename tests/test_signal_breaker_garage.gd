@@ -2,9 +2,20 @@ extends SceneTree
 const Garage=preload("res://scripts/signal_breaker_garage.gd")
 const Solo=preload("res://scripts/solo_run.gd")
 class IsolatedRun extends Solo:
+    var clears := 0
+    func _clear_touch() -> void:
+        clears += 1
+        super._clear_touch()
     func _load_profile() -> void:profile=ProfileStoreScript.defaults()
     func _save_profile() -> void:pass
 class IsolatedGarage extends Garage:
+    var returns := []
+    func _process(delta: float) -> void:
+        var was_active := active
+        var prior: int = game.clears
+        super._process(delta)
+        if not was_active and active:
+            returns.append(game.clears - prior)
     func _create_run() -> Node:return IsolatedRun.new()
 var failures: Array[String]=[]
 func expect(ok: bool,text: String) -> void:
@@ -20,10 +31,29 @@ func tap(at: Vector2,index: int=0) -> void:
     Input.parse_input_event(event);Input.flush_buffered_events()
     event=InputEventScreenTouch.new();event.index=index;event.position=at;event.pressed=false
     Input.parse_input_event(event);Input.flush_buffered_events()
+var solo_id: int
+func observe(g: IsolatedGarage, step: String, home: bool) -> void:
+    var run = g.game
+    var same: bool = run.get_instance_id() == solo_id
+    var focused: bool = g.select_button.has_focus()
+    var intro: bool = run.mode == "entrance"
+    print(JSON.stringify([step,run.mode,same,run.is_processing(),run.process_mode,run.visible,
+        run.layer.visible,g.active,g.garage_layer.visible,g.selection_open,g.showcase.enabled,focused,g.returns]))
+    expect(same and g.active == home and g.garage_layer.visible == home,step+" ownership")
+    expect(run.is_processing() != home and run.visible != home,step+" Solo activity")
+    expect(run.process_mode == (Node.PROCESS_MODE_DISABLED if home else Node.PROCESS_MODE_INHERIT),step+" process mode")
+    expect(run.layer.visible == (not home and not intro) and run.hero_entrance.running == intro,step+" layers")
+    if home:
+        expect(g.showcase.enabled and not g.selection_open and run.mode == "menu",step+" Garage state")
+        if step != "initial":
+            expect(focused,step+" deferred focus")
+
 func verify() -> void:
     var garage:=IsolatedGarage.new();root.add_child(garage)
     await process_frame;await process_frame
     expect(garage.active and garage.game.mode=="menu","Garage owns initial entry without advancing a run")
+    solo_id = garage.game.get_instance_id()
+    observe(garage,"initial",true)
     var initial_rng: int=garage.game.rng.state
     var captures:=OS.get_cmdline_user_args()
     for dimensions in [Vector2i(1280,720),Vector2i(915,412),Vector2i(390,844),Vector2i(1920,1080),Vector2i(1600,900),Vector2i(844,390)]:
@@ -64,9 +94,11 @@ func verify() -> void:
     expect(garage.selected_slot==0,"Real touchscreen press/release selects hero")
     await click(garage.play_button.get_global_rect().get_center())
     expect(not garage.active and garage.game.mode=="maps","PLAY opens the map selector")
+    observe(garage,"maps",false)
     await click(garage.game.map_select.choices[garage.game.SoloMaps.RUIN_ALLEY].get_global_rect().get_center())
     await click(garage.game.map_select.start.get_global_rect().get_center())
     expect(garage.game.mode=="entrance","Confirming the map stages the selected hero")
+    observe(garage,"entrance",false)
     await click(garage.game.hero_entrance.skip.get_global_rect().get_center())
     expect(garage.game.mode=="playing","Skip starts genuine existing Solo")
     if garage.game.mode != "playing":
@@ -74,13 +106,23 @@ func verify() -> void:
         quit(1)
         return
     expect(garage.game.hero.id=="sigma" and garage.game.weapons[0].id=="no-cap","Existing kit/starter unchanged")
+    observe(garage,"playing",false)
     garage.game._toggle_pause();expect(garage.game.mode=="paused","Existing pause remains functional")
+    observe(garage,"paused",false)
     garage.game._return_to_menu();await process_frame;await process_frame
     expect(garage.active and not garage.game.layer.visible,"Returning to menu reopens Garage")
+    observe(garage,"run return",true)
     garage.open_settings();await process_frame
     expect(garage.game.mode=="options","Existing settings preserved")
+    observe(garage,"settings",false)
     garage.game.presentation.close_auxiliary();await process_frame;await process_frame
     expect(garage.active,"Settings return to Garage")
+    observe(garage,"settings return",true)
+    var prior: int = garage.game.clears
+    var transitions := garage.returns.duplicate()
+    await process_frame
+    observe(garage,"idle",true)
+    expect(garage.game.clears == prior and garage.returns == transitions,"Idle Garage does not repeat return")
     garage.queue_free();await process_frame
     if failures.is_empty():print("PASS: Actual Garage entry, six identities/three kits, six viewport safe hitboxes, touch selection, unchanged menu RNG, legitimate run, pause, return and settings")
     else:
