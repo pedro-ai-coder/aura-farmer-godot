@@ -18,7 +18,19 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 REVIEW_FEATURE=""
 REVIEW_ARGS=()
-if [[ "${ENEMY_ROSTER_REVIEW:-0}" == "1" ]]; then
+if [[ "${VERCEL_GIT_COMMIT_REF:-}" == "cpk/parity/combat-lab-001" ]]; then
+    if [[ "${VERCEL:-}" != 1 || "${VERCEL_ENV:-}" != preview ||
+          "${VERCEL_GIT_REPO_OWNER:-}/${VERCEL_GIT_REPO_SLUG:-}" != pedro-ai-coder/aura-farmer-godot ||
+          "${ENEMY_ROSTER_REVIEW:-0}" != 0 || "${PERFORMANCE_REVIEW:-0}" != 0 ||
+          ! "${VERCEL_GIT_COMMIT_SHA:-}" =~ ^[0-9a-f]{40}$ ||
+          "$(git rev-parse HEAD)" != "$VERCEL_GIT_COMMIT_SHA" ||
+          "$(git rev-parse HEAD:tests/passive_vfx_lab)" != 90d58b7f75e2da7e14bfbbe20763b8bca42a7fc0 ]]; then
+        echo "ERROR: Unsafe Combat Lab preview context" >&2
+        exit 2
+    fi
+    REVIEW_FEATURE="passive_vfx_lab"
+    REVIEW_ARGS+=(--passive-lab)
+elif [[ "${ENEMY_ROSTER_REVIEW:-0}" == "1" ]]; then
     if [[ -n "${VERCEL_ENV:-}" && "${VERCEL_ENV:-}" != "preview" ]]; then
         echo "ERROR: Enemy Roster Review requires the Vercel Preview environment." >&2
         exit 2
@@ -148,6 +160,12 @@ if [[ "$REVIEW_FEATURE" == "enemy_art_review" ]]; then
     cp -a --reflink=auto assets docs scenes scripts web project.godot export_presets.cfg "$EXPORT_ROOT/"
     python3 tests/passive_vfx_lab/prepare_web_preview.py --prepare "$EXPORT_ROOT" --keep-entrypoint --revision "$BUILD_SHA"
     EXPORT_PRESET="Web Enemy Art Review"
+elif [[ "$REVIEW_FEATURE" == passive_vfx_lab ]]; then
+    EXPORT_ROOT="$WORKDIR/$REVIEW_FEATURE"
+    mkdir "$EXPORT_ROOT"
+    cp -a --reflink=auto assets docs scenes scripts web project.godot export_presets.cfg "$EXPORT_ROOT/"
+    python3 tests/passive_vfx_lab/prepare_web_preview.py --prepare "$EXPORT_ROOT" --revision "$BUILD_SHA"
+    grep -Fxq 'run/main_scene="res://qa/passive_vfx_lab/main.tscn"' "$EXPORT_ROOT/project.godot"
 elif [[ -n "$REVIEW_FEATURE" ]]; then
     EXPORT_ROOT="$WORKDIR/$REVIEW_FEATURE"
     python3 tests/six_to_seven/review_export.py --stage "$EXPORT_ROOT" --target web "${REVIEW_ARGS[@]}"
@@ -192,6 +210,14 @@ python3 tests/six_to_seven/review_export.py --verify "build/web/$EXPORT_BASENAME
 if [[ "$REVIEW_FEATURE" == "enemy_art_review" ]]; then
     python3 tests/passive_vfx_lab/prepare_web_preview.py --verify "build/web/$EXPORT_BASENAME.pck"
     python3 scripts/verify_illustrated_enemy_pack.py --review "build/web/$EXPORT_BASENAME.pck"
+elif [[ "$REVIEW_FEATURE" == passive_vfx_lab ]]; then
+    python3 tests/passive_vfx_lab/prepare_web_preview.py --verify "build/web/$EXPORT_BASENAME.pck"
+    # Require the Lab entry and exercise the ordinary Garage separately in the same pack.
+    sed -e 's|not DirAccess.dir_exists_absolute("res://qa"), "Lab files in ordinary export"|ProjectSettings.get_setting("application/run/main_scene") == "res://qa/passive_vfx_lab/main.tscn", "Wrong Lab entry"|' \
+        -e 's|load(ProjectSettings.get_setting("application/run/main_scene"))|load("res://scenes/signal_breaker_garage.tscn")|' \
+        tests/check_ordinary_enemy_pack.gd > "$WORKDIR/lab_pack.gd"
+    grep -Fq 'Wrong Lab entry' "$WORKDIR/lab_pack.gd"
+    run_godot lab-enemies --headless --path "$WORKDIR" --main-pack "$ROOT/build/web/$EXPORT_BASENAME.pck" --script "$WORKDIR/lab_pack.gd"
 else
     # Keep the source tree out of res:// so editor-only files cannot satisfy a pack check.
     run_godot ordinary-enemies --headless --path "$WORKDIR" --main-pack "$ROOT/build/web/$EXPORT_BASENAME.pck" --script "$ROOT/tests/check_ordinary_enemy_pack.gd"
