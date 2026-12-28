@@ -7,6 +7,8 @@ const PAPER := Color("#f6ebd9")
 const MUTED := Color("#b7c2d7")
 const GOLD := Color("#ffc171")
 
+var headings: Array[Label] = []
+var starts: Array[String] = []
 var games: Array[Run] = []
 var views: Array[SubViewport] = []
 var panes: Array[SubViewportContainer] = []
@@ -145,7 +147,8 @@ func _pane(label: String, tint: Color, candidate: bool) -> void:
     stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     stack.size_flags_vertical = Control.SIZE_EXPAND_FILL
     layout.add_child(stack)
-    stack.add_child(_label(label, 15, tint))
+    headings.append(_label(label, 15, tint))
+    stack.add_child(headings.back())
     var pane := SubViewportContainer.new()
     pane.stretch = true
     pane.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -175,6 +178,7 @@ func replay() -> void:
     paused = false
     pause.text = "Pause"
     var id: String = passive.get_selected_metadata()
+    starts.clear()
     var pair := id == "pair"
     kit.disabled = pair
     density.disabled = pair
@@ -195,6 +199,15 @@ func replay() -> void:
         if not game.stage(id, not pair and density.selected > 0, not pair and density.selected == 2, reduced.button_pressed, hud.button_pressed):
             push_error("Illegal lab fixture: " + id)
             paused = true
+        if pair:
+            var target: Dictionary = game.enemies[0]
+            var bonus := game.SoloPassiveRulesScript.damage_to_target(game.passives, target, game.player_pos)
+            starts.append("%s · %d/%d HP · %s" % ["B" if game.candidate else "A", target.hp, target.max, "ACTIVE" if bonus > 1.0 else "INACTIVE"])
+    headings[0].text = "BASELINE"
+    headings[1].text = "PROPOSED"
+    _update_clock()
+    if pair:
+        return
     status.text = "Synthetic QA · WASD / arrows to move · Replay restores the same starting state"
 
 func _toggle_pause() -> void:
@@ -222,7 +235,10 @@ func _tick() -> void:
 
 func _update_clock() -> void:
     if games[0].threshold_pair:
-        status.text = "Ratio Blaster · start HP 3000 vs 2999 / 10000 · first hit: %s vs %s" % [games[0].first_hit, games[1].first_hit]
+        status.text = "Ratio Blaster · It's So Over activates below 30% target HP · first hit only"
+        for i in games.size():
+            var hit := games[i].first_hit
+            headings[i].text = starts[i] + "\nFirst hit: " + ("%.0f damage" % hit if hit > 0 else "pending")
     elapsed.text = "%.2fs / 10s%s" % [games[0].run_time - Run.START, "  PAUSED" if paused else ""]
 
 func _screenshot() -> void:
