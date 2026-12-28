@@ -7,9 +7,14 @@ const PAPER := Color("#f6ebd9")
 const MUTED := Color("#b7c2d7")
 const GOLD := Color("#ffc171")
 
+var headings: Array[Label] = []
+var starts: Array[String] = []
 var games: Array[Run] = []
 var views: Array[SubViewport] = []
 var panes: Array[SubViewportContainer] = []
+var kit: OptionButton
+var variant_picker: OptionButton
+var flex: CheckButton
 var passive: OptionButton
 var density: OptionButton
 var speed: OptionButton
@@ -58,6 +63,19 @@ func _ready() -> void:
         passive.set_item_metadata(passive.item_count - 1, id)
         if id == "six-to-seven":
             passive.select(passive.item_count - 1)
+    for option in ["No passive", "It's So Over 30% A/B"]:
+        passive.add_item(option)
+        passive.set_item_metadata(passive.item_count - 1, "" if option == "No passive" else "pair")
+    kit = _picker(controls, ["Auto kit"], 185)
+    for hero_id: String in Run.Builds.KIT_WEAPONS:
+        for weapon: String in [""] + Run.Builds.KIT_WEAPONS[hero_id]:
+            kit.add_item(hero_id + " trio" if weapon.is_empty() else Run.WEAPONS[weapon].name)
+            kit.set_item_metadata(kit.item_count - 1, [hero_id, weapon])
+    variant_picker = _picker(controls, ["Original", "Female"], 110)
+    flex = _toggle(controls, "Flex")
+    flex.toggled.connect(func(_value: bool): replay())
+    kit.item_selected.connect(func(_index: int): replay())
+    variant_picker.item_selected.connect(func(_index: int): replay())
     density = _picker(controls, ["Low density", "Dense combat", "Dense + overlap"])
     speed = _picker(controls, ["1×", "¼×"])
     speed.item_selected.connect(func(_index: int): accumulator = 0.0)
@@ -129,7 +147,8 @@ func _pane(label: String, tint: Color, candidate: bool) -> void:
     stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     stack.size_flags_vertical = Control.SIZE_EXPAND_FILL
     layout.add_child(stack)
-    stack.add_child(_label(label, 15, tint))
+    headings.append(_label(label, 15, tint))
+    stack.add_child(headings.back())
     var pane := SubViewportContainer.new()
     pane.stretch = true
     pane.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -159,11 +178,36 @@ func replay() -> void:
     paused = false
     pause.text = "Pause"
     var id: String = passive.get_selected_metadata()
+    starts.clear()
+    var pair := id == "pair"
+    kit.disabled = pair
+    density.disabled = pair
+    flex.disabled = pair
+    var choice: Array = ["sigma", "ratio-blaster"] if pair else kit.get_selected_metadata() if kit.selected else ["", ""]
+    if pair:
+        id = "its-over"
+    elif id != "" and choice[0] != "" and Offers.PASSIVE_DATA[id].role not in ["", Run.Builds.KIT_ROLES[choice[0]]]:
+        kit.select(0)
+        choice = ["", ""]
     for game in games:
+        game.hero_appearance = "female" if variant_picker.selected else "original"
+        game.threshold_pair = pair
+        game.kit_id = choice[0]
+        game.single = choice[1]
+        game.force_flex = flex.button_pressed and not pair
         game.build_sha = build_sha
-        if not game.stage(id, density.selected > 0, density.selected == 2, reduced.button_pressed, hud.button_pressed):
+        if not game.stage(id, not pair and density.selected > 0, not pair and density.selected == 2, reduced.button_pressed, hud.button_pressed):
             push_error("Illegal lab fixture: " + id)
             paused = true
+        if pair:
+            var target: Dictionary = game.enemies[0]
+            var bonus := game.SoloPassiveRulesScript.damage_to_target(game.passives, target, game.player_pos)
+            starts.append("%s · %d/%d HP · %s" % ["B" if game.candidate else "A", target.hp, target.max, "ACTIVE" if bonus > 1.0 else "INACTIVE"])
+    headings[0].text = "BASELINE"
+    headings[1].text = "PROPOSED"
+    _update_clock()
+    if pair:
+        return
     status.text = "Synthetic QA · WASD / arrows to move · Replay restores the same starting state"
 
 func _toggle_pause() -> void:
@@ -190,6 +234,11 @@ func _tick() -> void:
         game.tick()
 
 func _update_clock() -> void:
+    if games[0].threshold_pair:
+        status.text = "Ratio Blaster · It's So Over activates below 30% target HP · first hit only"
+        for i in games.size():
+            var hit := games[i].first_hit
+            headings[i].text = starts[i] + "\nFirst hit: " + ("%.0f damage" % hit if hit > 0 else "pending")
     elapsed.text = "%.2fs / 10s%s" % [games[0].run_time - Run.START, "  PAUSED" if paused else ""]
 
 func _screenshot() -> void:

@@ -325,7 +325,21 @@ static func describe(game, id: String, lv: int) -> String:
     if not live.is_empty():description+="\nNOW: "+str(live.detail)
     return description
 
+const Ink = preload("res://scripts/combat_ink.gd")
+
+func _draw_cook(g) -> void:
+    var now: float = g.run_time
+    var p: Vector2 = g.player_pos
+    if g.cook_stacks > 0 and now < g.cook_expires and g._passive_level("let-him-cook") > 0:
+        var heat := clampf((g.cook_expires-now)/0.42,0.0,1.0)
+        for i in g.cook_stacks:
+            var a := p+Vector2(-18+i*9,8)
+            var h := 10 if g.cook_stacks >= 5 else 7 if g.cook_stacks >= 3 else 4
+            Ink.shape(g,[a+Vector2(-4,1),a+Vector2(1,-h),a+Vector2(4,1),a+Vector2(0,4)],Color(Ink.FIRE if h < 10 else Ink.GOLD,heat),3)
+
 func draw_ground(canvas, game) -> void:
+    if game.mode not in ["won","lost"] and game.hero_appearance == "original" and game.hero.get("id") == "cool-kid":
+        _draw_cook(game)
     if game.mode!="playing":return
     var reduced: bool=game.profile["settings"].get("reducedMotion",false)
     # One exact zone boundary, below actors, hostile shots and boss telegraphs.

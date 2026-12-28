@@ -18,7 +18,44 @@ func state(game: Lab) -> Array:
         game.weapons, game.player_shots, game.hostile_shots, game.hazard_zones,
         game.cook_stacks, game.cook_expires, game.directional_hits, game.weapon_shields, game.profile.results]
 
+func _threshold() -> void:
+    var lab = Comparison.instantiate()
+    root.add_child(lab)
+    lab.set_process(false)
+    var original: int = lab.passive.selected
+    for i in lab.passive.item_count:
+        if lab.passive.get_item_metadata(i) == "pair":
+            lab.passive.select(i)
+            lab.passive.item_selected.emit(i)
+    for variant_index in 2:
+        lab.variant_picker.select(variant_index)
+        lab.replay()
+        var a: Lab = lab.games[0]
+        var b: Lab = lab.games[1]
+        check(a.rng.state == b.rng.state and a.weapons == b.weapons, "Different seeds or weapons")
+        check(a.enemies[0].hp == 3000 and b.enemies[0].hp == 2999, "Threshold setup")
+        for label in lab.headings:
+            check(label.text.ends_with("pending"), "Stale hit")
+        for tick in 90:
+            lab._tick()
+        lab._update_clock()
+        check(a.first_hit == 20 and b.first_hit == 23, "Wrong first hit")
+        check(lab.headings[0].text == "A · 3000/10000 HP · INACTIVE\nFirst hit: 20 damage", "A readout")
+        check(lab.headings[1].text == "B · 2999/10000 HP · ACTIVE\nFirst hit: 23 damage", "B readout")
+        print(a.hero_appearance, " ", lab.headings[0].text, " / ", lab.headings[1].text)
+        lab.replay()
+        b.passives.clear()
+        for tick in 90:
+            lab._tick()
+        check(b.first_hit == 20 and b.first_hit == a.first_hit, "Bonus without passive")
+        print("Without passive B: ", b.first_hit)
+    lab.passive.select(original)
+    lab.replay()
+    check(lab.headings[0].text == "BASELINE" and lab.headings[1].text == "PROPOSED", "Stale pair")
+    lab.free()
+
 func run() -> void:
+    _threshold()
     var baseline := Lab.new()
     var candidate := Lab.new()
     candidate.candidate = true
