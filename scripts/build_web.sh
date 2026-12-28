@@ -23,8 +23,9 @@ if [[ "${VERCEL_GIT_COMMIT_REF:-}" == "cpk/parity/combat-lab-001" ]]; then
           "${VERCEL_GIT_REPO_OWNER:-}/${VERCEL_GIT_REPO_SLUG:-}" != pedro-ai-coder/aura-farmer-godot ||
           "${ENEMY_ROSTER_REVIEW:-0}" != 0 || "${PERFORMANCE_REVIEW:-0}" != 0 ||
           ! "${VERCEL_GIT_COMMIT_SHA:-}" =~ ^[0-9a-f]{40}$ ||
-          "$(git rev-parse HEAD)" != "$VERCEL_GIT_COMMIT_SHA" ||
-          "$(git rev-parse HEAD:tests/passive_vfx_lab)" != 90d58b7f75e2da7e14bfbbe20763b8bca42a7fc0 ]]; then
+          "$(sha256sum tests/passive_vfx_lab/{main.tscn,lab.gd,lab_run.gd,candidate_feedback.gd,scenario_builds.gd,qa_recorder.gd,prepare_review_export.py,prepare_web_preview.py} | sha256sum | cut -d' ' -f1)" != e1cb26e948de9c0d43fb7421b9be77150bda3bd001c5e699039c84262f67c516 ||
+          ( -e .git && ( "$(git rev-parse HEAD)" != "$VERCEL_GIT_COMMIT_SHA" ||
+            "$(git rev-parse HEAD:tests/passive_vfx_lab)" != 90d58b7f75e2da7e14bfbbe20763b8bca42a7fc0 ) ) ]]; then
         echo "ERROR: Unsafe Combat Lab preview context" >&2
         exit 2
     fi
