@@ -141,11 +141,11 @@ jobs:
               test "$(jq -er .pull_request.head.ref "$GITHUB_EVENT_PATH")" = cpk/parity/combat-lab-001
               test "$(git ls-tree HEAD -- "$workflow" | cut -d" " -f1,2)" = "100644 blob"
               test "$base" = 255f35bd2d86d29522358423aac971558599056c
-              test "$(git cat-file commit "$head" | sed '/^$/q' | grep '^parent ')" = "parent d12129db1de6f5d956a25b2b413e734675135bf6"
+              test "$(git cat-file commit "$head" | sed '/^$/q' | grep '^parent ')" = "parent 02f63bf624c2ed4616b0d3fa29e0cf39b154605e"
               index="$control_root/runtime.index"
               GIT_INDEX_FILE="$index" git read-tree HEAD
               GIT_INDEX_FILE="$index" git restore --staged --source="$base" -- "$workflow"
-              test "$(GIT_INDEX_FILE="$index" git write-tree)" = 0de4cb4d53ceaa54f25eb0b0d740635e835dbca6
+              test "$(GIT_INDEX_FILE="$index" git write-tree)" = 6232f745374d3cdaedcd683aeac42341aae28b7f
             fi
             test "$("$control_engine" --version)" = 4.7.2.stable.official.ed1daf0bf
           fi
