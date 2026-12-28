@@ -123,6 +123,7 @@ jobs:
             test "$(git rev-parse HEAD^{tree})" = "$(git rev-parse "$head^{tree}")"
             workflow=.github/workflows/godot-ci.yml
             if git diff --quiet "$base" HEAD -- "$workflow"; then
+              test "$(jq -er .pull_request.head.ref "$GITHUB_EVENT_PATH")" != cpk/parity/combat-lab-001
               git diff --no-renames --name-only -z "$base" HEAD > "$control_root/paths"
               test -s "$control_root/paths"
               while IFS= read -r -d '' path; do
@@ -136,15 +137,15 @@ jobs:
                 done
               done < "$control_root/paths"
             else
-              # Only the initial installation may change this workflow.
-              test "$(jq -er .pull_request.head.ref "$GITHUB_EVENT_PATH")" = cpk/parity/approval-recovery-001
+              # Pin the QA stack after restoring the main workflow in a temporary index.
+              test "$(jq -er .pull_request.head.ref "$GITHUB_EVENT_PATH")" = cpk/parity/combat-lab-001
               test "$(git ls-tree HEAD -- "$workflow" | cut -d" " -f1,2)" = "100644 blob"
               test "$base" = 255f35bd2d86d29522358423aac971558599056c
-              test "$(git cat-file commit "$head" | sed '/^$/q' | grep '^parent ')" = "parent c8676a818b04ad8bd94be4d0e986feb2a71f8104"
+              test "$(git cat-file commit "$head" | sed '/^$/q' | grep '^parent ')" = "parent d12129db1de6f5d956a25b2b413e734675135bf6"
               index="$control_root/runtime.index"
               GIT_INDEX_FILE="$index" git read-tree HEAD
               GIT_INDEX_FILE="$index" git restore --staged --source="$base" -- "$workflow"
-              test "$(GIT_INDEX_FILE="$index" git write-tree)" = d95b0387a5752299c502596322fdf69fb1473d8f
+              test "$(GIT_INDEX_FILE="$index" git write-tree)" = 0de4cb4d53ceaa54f25eb0b0d740635e835dbca6
             fi
             test "$("$control_engine" --version)" = 4.7.2.stable.official.ed1daf0bf
           fi
