@@ -11,6 +11,11 @@ const START := 2.0
 const SEED := 451
 const DONE := 600
 
+var kit_id := ""
+var single := ""
+var force_flex := false
+var threshold_pair := false
+var first_hit := 0.0
 var candidate := false
 var burst_vfx := BurstVfx.new()
 var recorder := Recorder.new()
@@ -59,8 +64,8 @@ func stage(id: String, dense: bool, overlap: bool, reduced: bool, with_hud: bool
     last_burst.clear()
     records.clear()
     burst_vfx.clear()
-    var data: Dictionary = SoloOfferRulesScript.PASSIVE_DATA[id]
-    var role: String = data.role
+    var data: Dictionary = SoloOfferRulesScript.PASSIVE_DATA[id] if id != "" else {"role": "", "rarity": ""}
+    var role: String = data.role if kit_id.is_empty() else Builds.KIT_ROLES[kit_id]
     if role.is_empty():
         if id in ["built-different", "thick-skin", "certified-w", "so-back", "too-sigma"]:
             role = "tank"
@@ -73,9 +78,11 @@ func stage(id: String, dense: bool, overlap: bool, reduced: bool, with_hud: bool
     spawn_timer = INF
     weapons.clear()
     for weapon_id: String in Builds.KIT_WEAPONS[hero.id]:
+        if single != "" and single != weapon_id:
+            continue
         weapons.append({"id": weapon_id, "level": 1, "rarity": "common",
             "timer": 0.36 + 0.55 * weapons.size()})
-    passives.assign([_item(id)])
+    passives.assign([_item(id)] if id != "" else [])
     if dense and overlap:
         var extras: Array[String] = ["main-character", "certified-w", "so-back"]
         extras.append("big-chad" if role == "tank" else "let-him-cook" if role == "melee" else "w-wifi")
@@ -95,7 +102,11 @@ func stage(id: String, dense: bool, overlap: bool, reduced: bool, with_hud: bool
     _target(Vector2(reach + 36, -54), "hater")
     _target(Vector2(reach + 43, 46), "npc")
     _target(Vector2(reach + 119, 23), "beta")
-    if id == "its-over":
+    first_hit = 0.0
+    if threshold_pair:
+        enemies[0].max = 10000.0
+        enemies[0].hp = 2999.0 if candidate else 3000.0
+    elif id == "its-over":
         enemies[0].hp = float(enemies[0].max) * 0.29
     if id == "homie-check":
         hp = max_hp * 0.6
@@ -120,7 +131,7 @@ func stage(id: String, dense: bool, overlap: bool, reduced: bool, with_hud: bool
         if id in ["so-back", "too-sigma"]:
             hp = max_hp * 0.34
         _schedule_hazard(player_pos, 60, 1.6, 0.02, max_hp * 0.13)
-    if id in ["aura-viral", "absolute-cinema", "w-squad"]:
+    if force_flex or id in ["aura-viral", "absolute-cinema", "w-squad"]:
         aura = 100.0
     _update_camera(0.0, true)
     _show_ui()
@@ -155,10 +166,12 @@ func tick() -> void:
     if frame >= DONE:
         return
     frame += 1
-    if frame == 57 and scenario in ["aura-viral", "absolute-cinema", "w-squad"]:
+    if frame == 57 and (force_flex or scenario in ["aura-viral", "absolute-cinema", "w-squad"]):
         _use_flex()
     var started := Time.get_ticks_usec() if recording else 0
     super._process(STEP)
+    if threshold_pair and first_hit == 0.0 and not enemies.is_empty():
+        first_hit = (2999.0 if candidate else 3000.0) - float(enemies[0].hp)
     if hud_visible:
         _fit_hud()
         clean_cut_skin._process(STEP)
