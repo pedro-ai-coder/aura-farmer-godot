@@ -21,7 +21,7 @@ func on_player_damage(game, old_hp: float, source: Dictionary, hazard: bool) -> 
     var weakened: Dictionary = {}
     for enemy: Dictionary in game.enemies:
         if center.distance_to(enemy["pos"]) <= 200.0:
-            var boss: bool = bool(EnemyRules.DATA[enemy["kind"]]["boss"])
+            var boss: bool = bool(game.enemy_data[enemy["kind"]]["boss"])
             enemy["weaken"] = 0.10 if boss else 0.20
             enemy["weaken_until"] = game.run_time + (2.0 if boss else 4.0)
             weakened[enemy["id"]] = [enemy["weaken"], enemy["weaken_until"]]

@@ -203,7 +203,7 @@ func layout() -> void:
         caption.text=ui.secondary.result_caption.text
         result.text=ui.secondary.result_stats.text
         result_hero.text=game.HeroAppearanceScript.display_name(str(game.hero["id"]),game.hero_appearance,str(game.hero["name"]))
-        var values: Array=["%02d:%02d" % [int(game.run_time)/60,int(game.run_time)%60],"%d / 5" % game.wave,str(game.level),str(game.kills),"%d / 3" % game.weapons.size(),"%d / 5" % game.passives.size(),"%.0f" % game.run_metrics["damage"],"%.0f" % game.run_metrics["healing"],"%.0f" % game.run_metrics["protection"],str(int(game.run_metrics["flexes"]))]
+        var values: Array=["%02d:%02d" % [int(game.run_time)/60,int(game.run_time)%60],"%d / %d" % [game.wave,game.wave_count()],str(game.level),str(game.kills),"%d / 3" % game.weapons.size(),"%d / 5" % game.passives.size(),"%.0f" % game.run_metrics["damage"],"%.0f" % game.run_metrics["healing"],"%.0f" % game.run_metrics["protection"],str(int(game.run_metrics["flexes"]))]
         for i in range(values.size()):result_values[i].text=values[i]
         result_portrait.texture=game.art.cosmetic_portrait(str(game.hero["id"]),game.hero_appearance)
         results_layout()
@@ -363,8 +363,8 @@ func results_layout() -> void:
     if game.mode=="won":
         var living_boss:=false
         for enemy in game.enemies:
-            if enemy["kind"]=="boss" and enemy["hp"]>0:living_boss=true
-        caption.text="BIG HATER DEFEATED" if game.boss_spawned and not living_boss else "RUN COMPLETE"
+            if enemy["kind"]==game.encounter_kind() and enemy["hp"]>0:living_boss=true
+        caption.text=str(game.enemy_data[game.encounter_kind()].name).to_upper()+" DEFEATED" if game.boss_spawned and not living_boss else "RUN COMPLETE"
     skin.place(caption,Rect2(30,94,view.x-60,36))
     var body_top:=142.0
     result_portrait.show()

@@ -173,8 +173,8 @@ func layout() -> void:
         game.flex_button.add_theme_stylebox_override(state,skin.empty_style)
     has_boss=false
     for enemy: Dictionary in game.enemies:
-        if float(enemy["hp"])>0 and (enemy["kind"]=="boss" or game.SoloEnemyRulesScript.is_event(str(enemy["kind"]))):has_boss=true
-    var next_geometry: String=str([skin.view,skin.shift,skin.ui.revision,game.boss_spawned,has_boss,game.touch_device,game.level>=25,not game.SoloClock.warning(game.run_time).is_empty()])
+        if float(enemy["hp"])>0 and (enemy["kind"]==game.encounter_kind() or game.SoloEnemyRulesScript.is_event(str(enemy["kind"]))):has_boss=true
+    var next_geometry: String=str([skin.view,skin.shift,skin.ui.revision,game.boss_spawned,has_boss,game.touch_device,game.level>=25,not game.encounter_warning().is_empty()])
     if geometry_key!=next_geometry:
         geometry_key=next_geometry;geometry_count+=1
         layout_geometry()
@@ -305,16 +305,16 @@ func layout_geometry() -> void:
     reserved.assign([status.get_rect(),wave_module.get_rect(),pause_module.get_rect(),strip_module.get_rect(),xp_module.get_rect(),Rect2(flex_module.position+game.flex_button.position,game.flex_button.size)])
     # The nameplate extends left of the circular target but never intercepts input.
     reserved.append(Rect2(flex_module.position+Vector2(caption_left,0),Vector2(caption_width,34)))
-    if has_boss or not game.SoloClock.warning(game.run_time).is_empty():reserved.append(boss_rect)
+    if has_boss or not game.encounter_warning().is_empty():reserved.append(boss_rect)
 
 func sync_data() -> void:
     var inventory: String=""
     for item: Dictionary in game.weapons+game.passives:inventory+=str([item["id"],item["level"],item["rarity"]])
     var boss: Dictionary={}
     for enemy: Dictionary in game.enemies:
-        if enemy["kind"]=="boss" or game.SoloEnemyRulesScript.is_event(str(enemy["kind"])):
+        if enemy["kind"]==game.encounter_kind() or game.SoloEnemyRulesScript.is_event(str(enemy["kind"])):
             if float(enemy["hp"])>0:boss=enemy
-    var portrait: Texture2D = game.art.encounter_portrait(boss, game.run_time)
+    var portrait: Texture2D = game.encounter_portrait(boss)
     if boss_portrait.texture != portrait:
         boss_portrait.texture = portrait
     var key: String=str([skin.ui.revision,game.hero.get("id"),game.hero_appearance,game.hp,game.max_hp,game.shield,game.level,int(game.xp),int(game.run_time),game.wave,int(game.aura),int(game.flex_time*10),int(game.flex_lock*10),game.flex_button.disabled,skin.state(game.flex_button),game.profile["settings"].get("reducedMotion",false),game.legendary_spent,boss.get("id",-1),boss.get("hp",0),boss.get("max",0),inventory])
@@ -337,9 +337,9 @@ func sync_data() -> void:
     skin.xp.text="MAX LV 25" if game.level>=25 else "LV %d  ·  XP %d" % [game.level,int(game.xp)]
     skin.fit_line(skin.xp,18)
     skin.xp_fill.update_meter(xp_rect,game.xp/(30+8*game.level+game.level*game.level))
-    skin.wave.text="WAVE %d / %d" % [game.wave,int(game.SoloClock.BOSS_AT/game.SoloClock.WAVE_SECONDS)]
+    skin.wave.text="WAVE %d / %d" % [game.wave,game.wave_count()]
     wave_clock.text="%02d:%02d" % [int(game.run_time)/60,int(game.run_time)%60]
-    skin.warning.text=game.SoloClock.warning(game.run_time)
+    skin.warning.text=game.encounter_warning()
     has_boss=not boss.is_empty()
     for node in [skin.boss_plate,skin.boss_text,boss_hp,boss_fill,boss_portrait]:node.visible=has_boss
     skin.warning.visible=not skin.warning.text.is_empty()
@@ -350,7 +350,7 @@ func sync_data() -> void:
         skin.warning.add_theme_color_override("font_outline_color",INK)
     if not boss.is_empty():
         skin.warning.add_theme_color_override("font_color",GOLD if game.run_time>=game.SoloClock.BERSERK_AT else PAPER)
-        skin.boss_text.text=str(game.SoloEnemyRulesScript.DATA[boss["kind"]].name).to_upper()
+        skin.boss_text.text=str(game.enemy_data[boss["kind"]].name).to_upper()
         # Introduce newly arrived threats, but never hide the active Berserk phase.
         if game.run_time-float(boss.get("born",0))<2.0 and game.run_time<game.SoloClock.BERSERK_AT:
             skin.warning.text="THREAT ARRIVING"
