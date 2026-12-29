@@ -38,9 +38,10 @@ def guard(pr):
             and pr["head"]["ref"] == "cpk/parity/solo-encounter-001"
             and pr["base"]["ref"] == "main" and pr["base"]["sha"] == BASE
             and pr["head"]["sha"] == git("rev-parse", "HEAD"), "Unexpected PR")
-    require(git("show", "-s", "--format=%P", "HEAD") == RUNTIME
-            and git("rev-parse", "HEAD^1^{tree}") == TREE
-            and git("rev-parse", "HEAD~3") == BASE and not git("status", "--porcelain"),
+    require(git("show", "-s", "--format=%P", "HEAD") == "ef7538d20d7cb4b087ff815622ab3e1331c36ba9"
+            and git("rev-parse", "HEAD~2") == RUNTIME
+            and git("rev-parse", "HEAD~2^{tree}") == TREE
+            and git("rev-parse", "HEAD~4") == BASE and not git("status", "--porcelain"),
             "Unexpected runtime tree, chain or workspace")
     require(git("diff", "--name-status", "--no-renames", BASE, RUNTIME).splitlines() == [
         "A\tscripts/solo_encounter.gd", "M\tscripts/solo_run.gd",
@@ -74,6 +75,42 @@ ERROR: Irregular-frame state/RNG/event/camera hashes equal {path}
     print("Confirmed exact rejection", path)
 
 
+# Identical external probe on both trees. Capture before any subsequent start_run.
+RETRY = """extends SceneTree
+
+func _initialize() -> void:
+    call_deferred("probe")
+
+func probe() -> void:
+    var game = load("res://scenes/main.tscn").instantiate()
+    root.add_child(game)
+    game.set_process(false)
+    game.profile["settings"]["reducedMotion"] = true
+    game.start_run(1)
+    var path := "user://profile_v2.json"
+    var seed := FileAccess.get_file_as_bytes(path)
+    game.mode = "lost"
+    game.wave = 4
+    game._show_ui()
+    var previous: String = game.run_id
+    game.retry_button.pressed.emit()
+    var after := FileAccess.get_file_as_bytes(path)
+    var ok: bool = not seed.is_empty() and seed == after and game.run_id != previous
+    ok = ok and game.mode == "playing" and game.wave == 1 and game.hero_index == 1
+    game.queue_free()
+    quit(0 if ok else 1)
+"""
+
+
+def retry_profile(role, profile, reference, output):
+    data = profile.read_bytes()
+    require(json.loads(data)["settings"]["reducedMotion"] is True, "Retry seed missing")
+    if role == "base":
+        output.write_bytes(data)
+    else:
+        require(data == reference.read_bytes(), "Immediate Retry profile mismatch")
+
+
 def inside(role, host_net):
     require(os.readlink("/proc/self/ns/net") != host_net and
             all(name not in os.environ for name in ("GITHUB_TOKEN", "GH_TOKEN", "GITHUB_ENV"))
@@ -83,10 +120,15 @@ def inside(role, host_net):
         require(os.statvfs(name).f_flag & os.ST_RDONLY, f"Writable input {name}")
     print("Verified read-only tracked inputs and private network namespace", role)
     require(subprocess.check_output(["godot", "--version"], text=True).strip() == ENGINE, "Engine")
-    run("python3", "scripts/sync_approved_assets.py")
-    run(*GODOT, "--import")
-    run(*GODOT, "--script", "res://tests/test_run_clock.gd")
+    if role == "prepare":
+        run("python3", "scripts/sync_approved_assets.py")
+        run(*GODOT, "--import")
+        return
+    run(*GODOT, "--script", "/retry.gd")
     profile = Path("/out/data/godot/app_userdata/Aura Farmer/profile_v2.json")
+    retry_profile(role, profile, Path("/expected.profile"), Path("/out/retry.profile"))
+    print("Immediate Retry profile SHA-256", digest(profile))
+    run(*GODOT, "--script", "res://tests/test_run_clock.gd")
     require(profile.is_file() and profile.stat().st_size > 0, "Missing profile")
     Path("/out/profile.sha").write_text(digest(profile))
     print("Clock profile SHA-256", digest(profile))
@@ -107,17 +149,25 @@ def inside(role, host_net):
     mismatch("/out/bad.json", "--expected", "/out/bad.json")
 
 
-def isolate(project, root, role, engine):
+def isolate(project, root, role, engine, before):
     # Only tracked files enter the namespace. Godot generates adjacent sidecars
     # in disposable directories. No host checkout, home, sockets or Git metadata.
     paths = git("-C", str(project), "ls-files").splitlines()
     out = root / role
     out.mkdir()
+    # Godot atomically replaces even unchanged tracked font import descriptors.
+    # Only disposable copies of these exact sidecars can be replaced during import.
+    stage = root / (role + ".project")
+    stage.mkdir()
+    fonts = [n for n in paths if n.endswith(".ttf.import")]
+    for name in fonts:
+        (stage / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(project / name, stage / name)
     manifest = root / (role + ".paths")
-    manifest.write_text("\n".join(paths))
+    manifest.write_text("\n".join(n for n in paths if n not in fonts))
     args = ["--unshare-all", "--unshare-user", "--unshare-net", "--disable-userns", "--die-with-parent", "--new-session",
             "--cap-drop", "ALL", "--clearenv", "--proc", "/proc", "--dev", "/dev",
-            "--tmpfs", "/tmp", "--bind", str(out), "/out", "--dir", "/project",
+            "--tmpfs", "/tmp", "--bind", str(out), "/out",
             "--ro-bind", str(manifest), "/inputs", "--ro-bind", __file__, "/check.py",
             "--ro-bind", engine, "/bin/godot", "--symlink", "/bin", "/usr/bin",
             "--symlink", "/usr/lib", "/lib", "--symlink", "/usr/lib64", "/lib64"]
@@ -131,12 +181,37 @@ def isolate(project, root, role, engine):
     args += ["--ro-bind", os.path.realpath(sys.executable), "/bin/python3"]
     for tool in "node bash sh dirname mktemp timeout tee grep rm".split():
         args += ["--ro-bind", os.path.realpath(shutil.which(tool)), "/bin/" + tool]
-    if role == "candidate":
-        args += ["--ro-bind", str(root / "base/control.json"), "/control.json"]
+    binds = []
     for name in paths:
         source = project / name
         require(source.is_file() and not source.is_symlink(), "Unexpected input")
-        args += ["--ro-bind", str(source), "/project/" + name]
+        if name not in fonts:
+            binds += ["--ro-bind", str(source), "/project/" + name]
+    launch(args + ["--bind", str(stage), "/project"] + binds, "prepare")
+    for name in fonts:
+        copy = stage / name
+        require(not copy.is_symlink() and digest(copy) == before[project / name],
+                f"Import settings drift: {name}")
+    require(all(digest(project / n) == before[project / n] for n in paths), "Import mutated input")
+    tracked = set(paths)
+    for item in stage.rglob("*"):
+        name = item.relative_to(stage).as_posix()
+        require(not item.is_symlink(), "Unexpected import link")
+        if not item.is_dir() and not name.startswith(".godot/") and name not in tracked:
+            require(item.suffix in (".import", ".uid") and name.rsplit(".", 1)[0] in tracked,
+                    f"Unexpected import output: {name}")
+    manifest.write_text("\n".join(paths))
+    probe = root / (role + ".gd")
+    probe.write_text(RETRY)
+    args += ["--ro-bind", str(probe), "/retry.gd", "--ro-bind", str(stage), "/project",
+             "--bind", str(stage / ".godot"), "/project/.godot"]
+    if role == "candidate":
+        args += ["--ro-bind", str(root / "base/control.json"), "/control.json",
+                 "--ro-bind", str(root / "base/retry.profile"), "/expected.profile"]
+    launch(args + binds, role)
+
+
+def launch(args, role):
     with tempfile.TemporaryFile() as options:
         options.write(b"".join(os.fsencode(arg) + b"\0" for arg in args))
         options.seek(0)
@@ -165,9 +240,9 @@ def main():
             require(before[refs / "baseline_states.json"] == "aabcab9a44637390c16ccc2f632073dd6dde0c0c71011a1bc0e23d371715567c"
                     and before[refs / "main_a7695eb_windows_states.json"] == "554247dce786177147bc3928ba4964c41d45b26a6a20ddcf2baa11eb390cf56a", "A/W drift")
         try:
-            isolate(base, root, "base", engine)
+            isolate(base, root, "base", engine, before)
             require(digest(root / "base/control.json") == CONTROL, "Base recording drift")
-            isolate(Path.cwd(), root, "candidate", engine)
+            isolate(Path.cwd(), root, "candidate", engine, before)
             require((root / "base/profile.sha").read_bytes() == (root / "candidate/profile.sha").read_bytes(),
                     "Clock and retry profile mismatch")
         finally:
