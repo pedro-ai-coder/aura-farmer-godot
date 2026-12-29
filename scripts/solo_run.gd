@@ -5,6 +5,7 @@ signal no_u_resolved(center: Vector2, radius: float, at: float, hits: Array[Dict
 signal passive_burst_resolved(id: StringName, center: Vector2, radius: float, at: float, hits: Array[Dictionary])
 const Typography = preload("res://scripts/clean_cut_typography.gd")
 
+const Encounter = preload("res://scripts/solo_encounter.gd")
 const SoloClock = preload("res://scripts/solo_clock.gd")
 const EnemyNavigationScript = preload("res://scripts/enemy_navigation.gd")
 const HeroAnimationScript = preload("res://scripts/hero_animation.gd")
@@ -72,12 +73,13 @@ const PASSIVES := [
 const WAVE_NAMES := ["FIRST POST", "COMMENT SECTION", "GOING VIRAL", "CANCEL STORM", "FINAL RATIO"]
 const WAVE_HP := [1.0, 1.30, 1.65, 2.05, 2.50]
 const WAVE_DAMAGE := [1.0, 1.15, 1.30, 1.50, 1.75]
-const WAVE_DENSITY := [1.0, 1.20, 1.40, 1.65, 1.90]
 const FIELD := Rect2(0.0, 0.0, 1448.0, 1086.0)
 const COVERS := [Vector2(600.0, 550.0), Vector2(940.0, 680.0)]
 const CAP_LEVELS := {"common": 4, "rare": 3, "epic": 2, "legendary": 1}
 const RARITY_POWER := {"common": 1.0, "rare": 1.5, "epic": 2.0, "legendary": 2.6}
 var performance_probe
+const SignatureFlexArt = preload("res://scripts/signature_flex_art.gd")
+var signature: SignatureFlexArt
 var weapon_presentation=WeaponPresentationScript.new()
 const CombatAudioScript=preload("res://scripts/combat_audio.gd")
 var combat_audio
@@ -128,12 +130,21 @@ var level := 1
 var xp := 0.0
 var total_xp := 0.0
 var kills := 0
-var wave := 1
-var event_index := 0
-var boss_spawned := false
+var _encounter := Encounter.new()
+var wave: int:
+    get: return _encounter.wave
+    set(value): _encounter.wave = value
+var event_index: int:
+    get: return _encounter.event_index
+    set(value): _encounter.event_index = value
+var boss_spawned: bool:
+    get: return _encounter.boss_spawned
+    set(value): _encounter.boss_spawned = value
 var terminals_destroyed := 0
 var terminals_interrupt_until := 0.0
-var spawn_timer := 0.7
+var spawn_timer: float:
+    get: return _encounter.spawn_timer
+    set(value): _encounter.spawn_timer = value
 var hurt_timer := 0.0
 var attack_flash := 0.0
 var attack_visuals: Array[Dictionary] = []
@@ -628,6 +639,7 @@ func start_run(index: int) -> void:
         profile["selected"] = HEROES[index]["id"]
         _save_profile()
     hero = HEROES[index].duplicate(true)
+    signature = SignatureFlexArt.new() if hero_appearance == "original" and hero.id in ["cool-kid","alpha"] else null
     hero_state = {"moving_since": -1.0, "stopped_since": -1.0, "lock_id": -1, "lock_since": 0.0, "lock_lost": 0.0, "certified": false, "certified_ready": 0.0, "flex_boss_damage": 0.0, "last_contact": -1000.0}
     next_enemy_id = 1
     player_pos = _arena_spawn()
@@ -660,12 +672,9 @@ func start_run(index: int) -> void:
     xp = 0.0
     total_xp = 0.0
     kills = 0
-    wave = 1
-    event_index = 0
-    boss_spawned = false
+    _encounter = Encounter.new()
     terminals_destroyed = 0
     terminals_interrupt_until = 0.0
-    spawn_timer = 0.7
     hurt_timer = 0.0
     pending_choices = 0
     legendary_offers.clear()
@@ -722,11 +731,7 @@ func start_run(index: int) -> void:
 func _prepare_illustrated_enemy_qa() -> void:
     no_u_qa_label.text = "QA SCENARIO · ENEMY ART   /   F8 TO COMPARE"
     if illustrated_enemy_wave > 0:
-        wave = illustrated_enemy_wave
-        run_time = (wave - 1) * SoloClock.WAVE_SECONDS
-        for event: Dictionary in SoloEnemyRulesScript.EVENT_SCHEDULE:
-            if float(event["at"]) < run_time:
-                event_index += 1
+        run_time = _encounter.start_wave(illustrated_enemy_wave)
         no_u_qa_label.text = "QA SCENARIO · WAVE %d   /   F8 TO COMPARE" % wave
     if illustrated_enemy_full_build:
         for weapon_id: String in WEAPONS:
@@ -771,6 +776,7 @@ func _process(delta: float) -> void:
             _advance(dt)
             remaining -= dt
     if performance_probe!=null:performance_probe.add(&"simulation",Time.get_ticks_usec()-perf_started)
+    if signature != null: signature.sync(self)
     if passive_feedback!=null:passive_feedback.synchronize(self)
     if weapon_presentation!=null:weapon_presentation.synchronize(weapon_areas,player_shots,run_time)
     if combat_audio!=null and mode=="playing":combat_audio.observe_enemies(enemies,run_time)
@@ -834,9 +840,7 @@ func _advance(dt: float) -> void:
     if performance_probe!=null:performance_probe.add(&"player",Time.get_ticks_usec()-perf_move_player)
     if mode != "playing": return
     if illustrated_enemy_roster.is_empty():
-        var new_wave := mini(5, 1 + int(run_time / SoloClock.WAVE_SECONDS))
-        while wave < new_wave and not boss_spawned:
-            wave += 1
+        while _encounter.advance_wave(run_time):
             combat_audio.change_wave_score(wave, run_time)
             _spawn_phase_crystal()
         _spawn_logic(dt)
@@ -1059,6 +1063,7 @@ func _signature_strike(radius: float, arc: float, power: float, limit: int = 214
                 enemy["pos"] = SoloWorldRulesScript.move(enemy["pos"],(Vector2(enemy["pos"])-player_pos).normalized()*40.0,float(enemy["radius"]),map_geometry)
     if mode != "playing": return hit
     hero_state["flex_outline"] = {"until":run_time+0.22,"origin":player_pos,"facing":facing,"radius":radius,"arc":arc}
+    if signature != null: signature.resolve(self,hero_state.flex_outline,hit)
     return hit
 
 func _step_signature_flex() -> void:
@@ -1150,12 +1155,11 @@ func _move_player(dt: float) -> void:
 func _spawn_logic(dt: float) -> void:
     if enemy_v2 != null:
         return
-    if not boss_spawned and event_index < SoloEnemyRulesScript.EVENT_SCHEDULE.size() and run_time >= float(SoloEnemyRulesScript.EVENT_SCHEDULE[event_index]["at"]):
-        var event: Dictionary = SoloEnemyRulesScript.EVENT_SCHEDULE[event_index]
-        _spawn_enemy(str(event["kind"]), {"telegraph": true})
-        event_index += 1
-    if not boss_spawned and run_time >= SoloClock.BOSS_AT:
-        boss_spawned = true
+    var event_kind := _encounter.due_event(run_time)
+    if not event_kind.is_empty():
+        _spawn_enemy(event_kind, {"telegraph": true})
+        _encounter.finish_event_attempt()
+    if _encounter.enter_boss(run_time):
         for drop: Dictionary in pickups:
             if drop["kind"] == "aura": _gain_xp(float(drop["xp"]))
         pickups.clear()
@@ -1167,19 +1171,12 @@ func _spawn_logic(dt: float) -> void:
         _spawn_enemy("boss", {"pos":Vector2(724.0, 445.0), "telegraph": true})
         big_hater_presentation.entrance_at = run_time
         combat_audio.begin_boss(run_time)
-    spawn_timer -= dt
-    if spawn_timer > 0.0 or enemies.size() >= 100:
-        return
-    var idx := wave - 1
-    spawn_timer = 1.0 / (0.8 * float(WAVE_DENSITY[idx]) * (1.0 + 0.10 * fmod(run_time, SoloClock.WAVE_SECONDS) / SoloClock.WAVE_SECONDS))
-    if boss_spawned:
-        spawn_timer = 5.0
-    else:
-        var selected: String = SoloEnemyRulesScript.spawn_kind(wave, run_time, rng)
+    if _encounter.ordinary_spawn_due(dt, run_time, enemies.size()):
+        var selected := _encounter.spawn_kind(run_time, rng)
         var elites := 0
         for living: Dictionary in enemies:
             if bool(living.get("elite", false)): elites += 1
-        var elite: bool = wave >= 3 and elites < 2 and rng.randf() < 0.07
+        var elite := _encounter.roll_elite(elites, rng)
         _spawn_enemy(selected, {"telegraph": true, "elite": elite})
 
 func _spawn_enemy(kind: String, special: Dictionary = {}) -> void:
@@ -1241,6 +1238,7 @@ func _deal_damage_to_player(amount: float, source: Dictionary = {}, contact: boo
         weapon_absorption -= consumed
         if shield_source == "giga-rampage" and flex_time > 0.0:
             hero_state["flex_absorbed"] = float(hero_state.get("flex_absorbed",0.0))+consumed
+            if signature != null and consumed > 0: signature.absorb(self)
             run_metrics["flex_absorbed"] = float(run_metrics["flex_absorbed"])+consumed
     hp = maxf(0.0, hp - incoming + absorbed)
     if combat_audio!=null:combat_audio.play_event("hurt" if hp<old_hp else "metal",run_time,4)
@@ -1677,6 +1675,8 @@ func _fire_weapons(dt: float) -> void:
             if hero["id"] == "sigma" and flex_time > 0.0:
                 pierce += 1
             _queue_player_shot(weapon_id, heading, power, reach, pierce)
+            if streak and weapon_id == "ratio-blaster" and weapon_presentation != null and weapon_presentation.sigma_feed:
+                weapon_presentation.marked.append(player_shots.back())
             if legendary and weapon_id == "ratio-blaster" and count % 4 == 0:
                 _queue_player_shot(weapon_id, heading, secondary_power * 0.10 / 0.20, reach, 1, false, 0.08)
                 _queue_player_shot(weapon_id, heading, secondary_power * 0.10 / 0.20, reach, 1, false, 0.16)
@@ -2303,6 +2303,7 @@ func _use_flex() -> void:
     if _passive_level("w-squad") > 0:
         passive_timers["w_squad_until"] = run_time + 6.0
     if passive_feedback!=null:passive_feedback.flex_started(self)
+    if signature != null: signature.start()
     if combat_audio!=null:combat_audio.play_event("flex",run_time,4)
     if hero["id"] == "alpha":
         _grant_weapon_shield("giga-rampage", max_hp * 0.25, 6.0)
@@ -2657,10 +2658,11 @@ func _draw() -> void:
     else:
         weapon_presentation.draw_ground(self,weapon_areas,run_time,bool(profile["settings"]["reducedMotion"]))
         weapon_presentation.draw_projectiles(self,player_shots,run_time,bool(profile["settings"]["reducedMotion"]))
-    if flex_time > 0.0:
+    if signature != null: signature.ground(self)
+    elif flex_time > 0.0:
         draw_arc(player_pos, 26.0, 0.0, TAU, 36, Color(1.0, 0.89, 0.36), 5.0)
     var outline: Dictionary = hero_state.get("flex_outline",{})
-    if not outline.is_empty() and run_time < float(outline.get("until",0.0)):
+    if signature == null and not outline.is_empty() and run_time < float(outline.get("until",0.0)):
         var angle: float = Vector2(outline["facing"]).angle()
         var half: float = deg_to_rad(float(outline["arc"])*0.5)
         var origin: Vector2 = outline["origin"]
@@ -2689,6 +2691,7 @@ func _draw() -> void:
         for effect: Dictionary in attack_visuals:WeaponVisualsScript.draw_attack(self,effect)
     else:weapon_presentation.draw_impacts(self,run_time,bool(profile["settings"]["reducedMotion"]))
     _draw_combat_feedback()
+    if signature != null: signature.foreground(self)
     if weapon_presentation != null or six_to_seven_vfx != null: _draw_danger_geometry()
     for shot: Dictionary in hostile_shots:
         var shot_pos: Vector2 = shot["pos"]
@@ -2697,7 +2700,7 @@ func _draw() -> void:
         draw_circle(shot_pos,7.0,Color("13233a"))
         draw_circle(shot_pos,5.0,Color("ff555d"))
         draw_arc(shot_pos,3.0,0,TAU,12,Color("fff9e9"),1.0,true)
-    if run_time < float(hero_state.get("flex_caption_until",0.0)):
+    if signature == null and run_time < float(hero_state.get("flex_caption_until",0.0)):
         draw_string(Typography.font("hud_secondary"),player_pos+Vector2(-40,-48),str(hero_state.get("flex_caption","")),HORIZONTAL_ALIGNMENT_LEFT,-1,22,Color("253449"))
 
     if performance_probe!=null:performance_probe.add(&"draw",Time.get_ticks_usec()-perf_draw_start)
@@ -2867,6 +2870,7 @@ func _draw_hero_actor() -> void:
     var pose := _pose_from_animation_state(context)
     context["appearance"] = hero_appearance
     context["reduced_motion"] = bool(profile["settings"]["reducedMotion"])
+    if signature != null: signature.pose(self,context)
     if not art.draw_hero_pose(self, player_pos, str(hero["id"]), pose, context):
         draw_circle(player_pos, 16.0, hero["color"])
         draw_arc(player_pos, 18.0, 0.0, TAU, 32, Color(0.06, 0.09, 0.15), 3.0)

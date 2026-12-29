@@ -101,15 +101,14 @@ func _sync() -> void:
     var frame := Camera.sample(age, view, spawn, profile.lane, game.touch_device, reduced)
     stage.frame = frame
     stage.age = age
-    stage.entrance_mix = 0.0 if reduced and frame.shot == 3 else 1.0 - smoothstep(Camera.HANDOFF, Camera.COUNTDOWN, age)
+    stage.entrance_mix = Camera.entrance_mix(age, frame.shot, reduced)
     stage.position = view * 0.5 - Vector2(frame.center) * float(frame.zoom)
     stage.scale = Vector2.ONE * float(frame.zoom)
     stage.queue_redraw()
     var count := _count()
-    if count > 0 and count != last_count:
-        _play(2)
-    elif frame.shot != last_shot and frame.shot in [1, 2]:
-        _play(frame.shot - 1)
+    var index := Camera.cue_index(count, last_count, frame.shot, last_shot)
+    if index >= 0:
+        _play(index)
     last_count = count
     last_shot = frame.shot
     queue_redraw()
@@ -121,7 +120,7 @@ func _play(index: int) -> void:
     cue.play()
 
 func _count() -> int:
-    return clampi(ceili(Camera.END - age), 1, 3) if age >= Camera.COUNTDOWN else 0
+    return Camera.countdown(age)
 
 func _draw() -> void:
     if not running:

@@ -35,6 +35,31 @@ func _verify() -> void:
     _expect(recorded["runs"] == 1 and recorded["wins"] == 1 and recorded["xp"] == 200, "Only completed results update totals")
     _expect(Store.record(recorded, result, "won") == recorded, "A result ID cannot be counted twice")
     _expect(recorded["unlocked"] == Store.HEROES, "Proposed new unlock thresholds are not silently enabled")
+    for count in [39, 40, 41]:
+        var source := {"version": 2, "results": [], "runs": 90, "wins": 50, "xp": 18000, "total_kills": 2700, "best_wave": 5}
+        for n in range(count):
+            var row := result.duplicate(true)
+            row["id"] = "bound-" + str(n)
+            source["results"].append(row)
+        var original := source.duplicate(true)
+        var imported := Store.read_data(source)
+        var size := mini(count, 40)
+        _expect(imported["results"].size() == size, "Import length for " + str(count))
+        for n in range(size):
+            _expect(imported["results"][n]["id"] == "bound-" + str(count - size + n), "Import order for %d at %d" % [count, n])
+        for key in ["runs", "wins", "xp", "total_kills", "best_wave"]:
+            _expect(imported[key] == source[key], "Import preserves " + key)
+        if count == 40:
+            var prior := imported.duplicate(true)
+            var input := result.duplicate(true)
+            var appended := Store.record(imported, input, "won")
+            _expect(imported == prior and input == result, "Recording preserves both inputs")
+            _expect(appended["results"].size() == 40, "Recording at capacity keeps 40 rows")
+            for n in range(39):
+                _expect(appended["results"][n]["id"] == "bound-" + str(n + 1), "Evict only the oldest row, index " + str(n))
+            _expect(appended["results"][39]["id"] == "run-1", "New result is last")
+            _expect(appended["runs"] == 91 and appended["wins"] == 51 and appended["xp"] == 18200 and appended["total_kills"] == 2730 and appended["best_wave"] == 5, "Eviction preserves lifetime progress")
+        _expect(source == original, "Import preserves input for " + str(count))
     for i in range(45):
         var next := result.duplicate(true)
         next["id"] = "history-" + str(i)

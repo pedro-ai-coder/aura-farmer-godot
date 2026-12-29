@@ -37,3 +37,14 @@ static func sample(age: float, view: Vector2, spawn: Vector2, lane: Vector2, tou
         zoom = [close, wide, close * 0.86, normal][shot]
     zoom = maxf(normal, zoom)
     return {"shot": shot, "feet": feet, "center": Camera.clamp_center(center, view, zoom), "zoom": zoom}
+
+static func entrance_mix(age: float, shot: int, reduced: bool) -> float:
+    return 0.0 if reduced and shot == 3 else 1.0 - smoothstep(HANDOFF, COUNTDOWN, age)
+
+static func countdown(age: float) -> int:
+    return clampi(ceili(END - age), 1, 3) if age >= COUNTDOWN else 0
+
+static func cue_index(count: int, previous_count: int, shot: int, previous_shot: int) -> int:
+    if count > 0 and count != previous_count:
+        return 2
+    return shot - 1 if shot != previous_shot and shot in [1, 2] else -1

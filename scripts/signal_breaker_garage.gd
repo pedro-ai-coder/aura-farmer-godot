@@ -52,8 +52,7 @@ func _ready() -> void:
     get_window().title="CLUTCHPUNKS"
     mouse_filter=Control.MOUSE_FILTER_IGNORE
     game=_create_run();add_child(game)
-    game.set_process(false);game.process_mode=Node.PROCESS_MODE_DISABLED
-    game.hide();game.layer.hide()
+    _suspend_solo()
     garage_layer=CanvasLayer.new();garage_layer.layer=10;add_child(garage_layer)
     ui=Control.new();ui.theme=Design.theme();ui.mouse_filter=Control.MOUSE_FILTER_IGNORE;garage_layer.add_child(ui)
     backdrop=_image(ui);backdrop.name="CandidateBackdrop";backdrop.texture=BACKDROP;backdrop.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
@@ -252,6 +251,23 @@ func _focus_chain() -> void:
     var owner=get_viewport().gui_get_focus_owner()
     if active and (owner==null or not owner.is_visible_in_tree()):select_button.grab_focus.call_deferred()
 
+func _suspend_solo() -> void:
+    game.set_process(false)
+    game.process_mode = Node.PROCESS_MODE_DISABLED
+    game.hide()
+    game.layer.hide()
+
+func _return_to_garage() -> void:
+    game._clear_touch()
+    _suspend_solo()
+    garage_layer.show()
+    active = true
+    showcase.enabled = true
+    selection_open = false
+    _refresh_identity()
+    _layout()
+    select_button.grab_focus.call_deferred()
+
 func _leave_garage() -> void:
     active=false;showcase.enabled=false
     if showcase.transition!=null:showcase.transition.kill()
@@ -272,9 +288,7 @@ func _process(_delta: float) -> void:
     if game == null:
         return
     if not active and game!=null and game.mode=="menu":
-        game._clear_touch();game.set_process(false);game.process_mode=Node.PROCESS_MODE_DISABLED
-        game.hide();game.layer.hide();garage_layer.show();active=true;showcase.enabled=true;selection_open=false
-        _refresh_identity();_layout();select_button.grab_focus.call_deferred()
+        _return_to_garage()
     elif active and ui!=null and (view!=game.presentation.view or ui.position!=game.presentation.position):_layout()
 
 func _input(event: InputEvent) -> void:
