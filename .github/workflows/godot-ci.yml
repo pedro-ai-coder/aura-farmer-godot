@@ -20,12 +20,12 @@ jobs:
     # Other drafts retain the existing runner-saving behavior.
     if: ${{ !github.event.pull_request.draft || ((github.event.pull_request.number == 169 && github.head_ref == 'review/ruin-alley-v1' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event.pull_request.number == 170 && github.head_ref == 'codex/m0-big-hater-av-v1' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event.pull_request.number == 171 && github.head_ref == 'feat/m0-wave-music-v1' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository)) || github.head_ref == 'build/vendor-approved-art' || github.head_ref == 'review/clean-cut-corrections-godot' || github.head_ref == 'recovery/full-visual-gameplay' || github.head_ref == 'review/hero-clash-phase01' || github.head_ref == 'review/hero-clash-ui-polish-m0' || github.head_ref == 'fix/m0-hud-hero-quit-feedback' || github.head_ref == 'art/m0-final-button-components' || github.head_ref == 'fix/m0-navigation-ui-recovery' || github.head_ref == 'ui/hero-clash-gameplay-hud-v2' || github.head_ref == 'perf/m0-mobile-frame-pacing' || github.head_ref == 'ui/desktop-compact-hud' || github.head_ref == 'ui/edge-anchored-gameplay-hud' || github.head_ref == 'ui/m0-screen-cohesion' || github.head_ref == 'ui/m0-combat-readability' || github.head_ref == 'fix/m0-threat-indicator-recovery' || (((github.head_ref == 'review/six-to-seven-gameplay-v1' && github.base_ref == 'feat/passive-vfx-lab-v1' && github.event.pull_request.head.repo.full_name == github.repository) || (github.head_ref == 'review/six-to-seven-neon-impact-v3' && github.base_ref == 'review/six-to-seven-gameplay-v1' && github.event.pull_request.head.repo.full_name == github.repository))) || ((github.head_ref == 'codex/no-u-counter-pulse' && github.base_ref == 'main' || github.head_ref == 'experiment/no-u-reverse-impact-v2' && github.base_ref == 'codex/no-u-counter-pulse' || github.head_ref == 'experiment/no-u-reverse-impact-v3' && github.base_ref == 'experiment/no-u-reverse-impact-v2') && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: ${{ github.head_ref == 'cpk/qa/level-zero-001' && 20 || 8 }}
     steps:
       - name: Checkout proposed merge
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          fetch-depth: ${{ github.head_ref == 'cpk/qa/level-zero-001' && 2 || 1 }}
+          fetch-depth: ${{ github.head_ref == 'cpk/qa/level-zero-001' && 3 || 1 }}
           persist-credentials: false
 
       - name: Install Godot 4.7.2
@@ -43,7 +43,12 @@ jobs:
           test -s docs/GDD.md
           test -f project.godot
 
+      - name: Isolated Level Zero control and mandatory validation
+        if: github.head_ref == 'cpk/qa/level-zero-001'
+        run: /usr/bin/python3 -I scripts/ci_level_zero.py
+
       - name: Verify local approved artwork (offline)
+        if: github.head_ref != 'cpk/qa/level-zero-001'
         shell: bash
         run: python3 scripts/sync_approved_assets.py
 
@@ -57,7 +62,7 @@ jobs:
             .base.ref == "main" and .base.sha == "f40e6b861b1646cdae7fc51a8b435513b8787521"' "$GITHUB_EVENT_PATH"
 
       - name: Checkout unchanged main control for approved-art parity
-        if: ${{ github.head_ref == 'cpk/qa/level-zero-001' || github.event.pull_request.number == 179 || (github.event.pull_request.number == 175 && github.head_ref == 'integrate/m0-approved-enemies-001' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event.pull_request.number == 173 && github.head_ref == 'feat/m0-1-hero-entrance' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || ((github.event.pull_request.number == 169 && github.head_ref == 'review/ruin-alley-v1' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event.pull_request.number == 170 && github.head_ref == 'codex/m0-big-hater-av-v1' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event.pull_request.number == 171 && github.head_ref == 'feat/m0-wave-music-v1' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository)) || (github.head_ref == 'integrate/no-u-v4-approved' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || github.head_ref == 'feat/approved-individual-hero-sheets-2026-11-14' || github.head_ref == 'art/full-approved-hero-atlases' || github.head_ref == 'release/neon-arcade-approved-20261115' || github.head_ref == 'feat/msg-factory-v4-1' || github.head_ref == 'fix/m0-combat-ux-recovery' || (((github.head_ref == 'review/six-to-seven-gameplay-v1' && github.base_ref == 'feat/passive-vfx-lab-v1' && github.event.pull_request.head.repo.full_name == github.repository) || (github.head_ref == 'review/six-to-seven-neon-impact-v3' && github.base_ref == 'review/six-to-seven-gameplay-v1' && github.event.pull_request.head.repo.full_name == github.repository))) || (github.head_ref == 'release/six-to-seven-neon-impact-v3-20261125' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || ((github.head_ref == 'codex/no-u-counter-pulse' && github.base_ref == 'main' || github.head_ref == 'experiment/no-u-reverse-impact-v2' && github.base_ref == 'codex/no-u-counter-pulse' || github.head_ref == 'experiment/no-u-reverse-impact-v3' && github.base_ref == 'experiment/no-u-reverse-impact-v2') && github.event.pull_request.head.repo.full_name == github.repository) }}
+        if: ${{ github.event.pull_request.number == 179 || (github.event.pull_request.number == 175 && github.head_ref == 'integrate/m0-approved-enemies-001' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event.pull_request.number == 173 && github.head_ref == 'feat/m0-1-hero-entrance' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || ((github.event.pull_request.number == 169 && github.head_ref == 'review/ruin-alley-v1' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event.pull_request.number == 170 && github.head_ref == 'codex/m0-big-hater-av-v1' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event.pull_request.number == 171 && github.head_ref == 'feat/m0-wave-music-v1' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository)) || (github.head_ref == 'integrate/no-u-v4-approved' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || github.head_ref == 'feat/approved-individual-hero-sheets-2026-11-14' || github.head_ref == 'art/full-approved-hero-atlases' || github.head_ref == 'release/neon-arcade-approved-20261115' || github.head_ref == 'feat/msg-factory-v4-1' || github.head_ref == 'fix/m0-combat-ux-recovery' || (((github.head_ref == 'review/six-to-seven-gameplay-v1' && github.base_ref == 'feat/passive-vfx-lab-v1' && github.event.pull_request.head.repo.full_name == github.repository) || (github.head_ref == 'review/six-to-seven-neon-impact-v3' && github.base_ref == 'review/six-to-seven-gameplay-v1' && github.event.pull_request.head.repo.full_name == github.repository))) || (github.head_ref == 'release/six-to-seven-neon-impact-v3-20261125' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || ((github.head_ref == 'codex/no-u-counter-pulse' && github.base_ref == 'main' || github.head_ref == 'experiment/no-u-reverse-impact-v2' && github.base_ref == 'codex/no-u-counter-pulse' || github.head_ref == 'experiment/no-u-reverse-impact-v3' && github.base_ref == 'experiment/no-u-reverse-impact-v2') && github.event.pull_request.head.repo.full_name == github.repository) }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ (((github.head_ref == 'review/six-to-seven-gameplay-v1' && github.base_ref == 'feat/passive-vfx-lab-v1' && github.event.pull_request.head.repo.full_name == github.repository) || (github.head_ref == 'review/six-to-seven-neon-impact-v3' && github.base_ref == 'review/six-to-seven-gameplay-v1' && github.event.pull_request.head.repo.full_name == github.repository))) && '34767716e1c9b5ecb6e7361e6aced6d13d052817' || github.event.pull_request.base.sha }}
@@ -66,14 +71,14 @@ jobs:
           persist-credentials: false
 
       - name: Record same-runner unchanged-main simulation control
-        if: ${{ github.head_ref == 'cpk/qa/level-zero-001' || github.event.pull_request.number == 179 || (github.event.pull_request.number == 175 && github.head_ref == 'integrate/m0-approved-enemies-001' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event.pull_request.number == 173 && github.head_ref == 'feat/m0-1-hero-entrance' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || ((github.event.pull_request.number == 169 && github.head_ref == 'review/ruin-alley-v1' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event.pull_request.number == 170 && github.head_ref == 'codex/m0-big-hater-av-v1' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event.pull_request.number == 171 && github.head_ref == 'feat/m0-wave-music-v1' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository)) || (github.head_ref == 'integrate/no-u-v4-approved' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || github.head_ref == 'feat/approved-individual-hero-sheets-2026-11-14' || github.head_ref == 'art/full-approved-hero-atlases' || github.head_ref == 'release/neon-arcade-approved-20261115' || github.head_ref == 'feat/msg-factory-v4-1' || github.head_ref == 'fix/m0-combat-ux-recovery' || (((github.head_ref == 'review/six-to-seven-gameplay-v1' && github.base_ref == 'feat/passive-vfx-lab-v1' && github.event.pull_request.head.repo.full_name == github.repository) || (github.head_ref == 'review/six-to-seven-neon-impact-v3' && github.base_ref == 'review/six-to-seven-gameplay-v1' && github.event.pull_request.head.repo.full_name == github.repository))) || (github.head_ref == 'release/six-to-seven-neon-impact-v3-20261125' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || ((github.head_ref == 'codex/no-u-counter-pulse' && github.base_ref == 'main' || github.head_ref == 'experiment/no-u-reverse-impact-v2' && github.base_ref == 'codex/no-u-counter-pulse' || github.head_ref == 'experiment/no-u-reverse-impact-v3' && github.base_ref == 'experiment/no-u-reverse-impact-v2') && github.event.pull_request.head.repo.full_name == github.repository) }}
+        if: ${{ github.event.pull_request.number == 179 || (github.event.pull_request.number == 175 && github.head_ref == 'integrate/m0-approved-enemies-001' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event.pull_request.number == 173 && github.head_ref == 'feat/m0-1-hero-entrance' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || ((github.event.pull_request.number == 169 && github.head_ref == 'review/ruin-alley-v1' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event.pull_request.number == 170 && github.head_ref == 'codex/m0-big-hater-av-v1' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event.pull_request.number == 171 && github.head_ref == 'feat/m0-wave-music-v1' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository)) || (github.head_ref == 'integrate/no-u-v4-approved' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || github.head_ref == 'feat/approved-individual-hero-sheets-2026-11-14' || github.head_ref == 'art/full-approved-hero-atlases' || github.head_ref == 'release/neon-arcade-approved-20261115' || github.head_ref == 'feat/msg-factory-v4-1' || github.head_ref == 'fix/m0-combat-ux-recovery' || (((github.head_ref == 'review/six-to-seven-gameplay-v1' && github.base_ref == 'feat/passive-vfx-lab-v1' && github.event.pull_request.head.repo.full_name == github.repository) || (github.head_ref == 'review/six-to-seven-neon-impact-v3' && github.base_ref == 'review/six-to-seven-gameplay-v1' && github.event.pull_request.head.repo.full_name == github.repository))) || (github.head_ref == 'release/six-to-seven-neon-impact-v3-20261125' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || ((github.head_ref == 'codex/no-u-counter-pulse' && github.base_ref == 'main' || github.head_ref == 'experiment/no-u-reverse-impact-v2' && github.base_ref == 'codex/no-u-counter-pulse' || github.head_ref == 'experiment/no-u-reverse-impact-v3' && github.base_ref == 'experiment/no-u-reverse-impact-v2') && github.event.pull_request.head.repo.full_name == github.repository) }}
         shell: bash
         run: |
           # Parent ignore prevents candidate import/export from seeing another
           # project; the control's own resource root remains unchanged.
           touch .ci-source-control/.gdignore
           control_project=".ci-source-control/project"
-          if [[ "${{ github.event.pull_request.number }}" == "169" || "${{ github.event.pull_request.number }}" == "170" || "${{ github.event.pull_request.number }}" == "171" || "${{ github.event.pull_request.number }}" == "173" || "${{ github.head_ref == 'cpk/qa/level-zero-001' }}" == true || "${{ github.event.pull_request.number }}" == "175" || "${{ github.event.pull_request.number }}" == "179" ]]; then
+          if [[ "${{ github.event.pull_request.number }}" == "169" || "${{ github.event.pull_request.number }}" == "170" || "${{ github.event.pull_request.number }}" == "171" || "${{ github.event.pull_request.number }}" == "173" || "${{ github.event.pull_request.number }}" == "175" || "${{ github.event.pull_request.number }}" == "179" ]]; then
             # Keep the independent editor import outside the candidate's resource tree
             # and give it its own Godot editor data and cache directories.
             control_root="$RUNNER_TEMP/ruin-alley-control"
@@ -109,30 +114,6 @@ jobs:
               )
             done
           fi
-          if [[ "${{ github.head_ref == 'cpk/qa/level-zero-001' }}" == true ]]; then
-            # Explicit parity opt-in, limited to the reviewed runtime and regression surfaces.
-            jq -e '.pull_request |
-              .base.repo.full_name == "pedro-ai-coder/aura-farmer-godot" and
-              .head.repo.full_name == .base.repo.full_name and .head.ref == "cpk/qa/level-zero-001" and
-              .base.ref == "main"' "$GITHUB_EVENT_PATH"
-            base=$(jq -er '.pull_request.base.sha' "$GITHUB_EVENT_PATH")
-            head=$(jq -er '.pull_request.head.sha' "$GITHUB_EVENT_PATH")
-            test "$(git -C "$control_project" rev-parse HEAD)" = "$base"
-            test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-            test "$(git show -s --format=%P HEAD)" = "$base $head"
-            test "$(git rev-parse HEAD^{tree})" = "$(git rev-parse "$head^{tree}")"
-            workflow=.github/workflows/godot-ci.yml
-            # Pin the QA stack after restoring the main workflow in a temporary index.
-            test "$(jq -er .pull_request.head.ref "$GITHUB_EVENT_PATH")" = cpk/qa/level-zero-001
-            test "$(git ls-tree HEAD -- "$workflow" | cut -d" " -f1,2)" = "100644 blob"
-            test "$base" = 255f35bd2d86d29522358423aac971558599056c
-            test "$(git cat-file commit "$head" | sed '/^$/q' | grep '^parent ')" = "parent a66c435fa106007d4891e708bc75bd29463699e2"
-            index="$control_root/runtime.index"
-            GIT_INDEX_FILE="$index" git read-tree HEAD
-            GIT_INDEX_FILE="$index" git restore --staged --source="$base" -- "$workflow"
-            test "$(GIT_INDEX_FILE="$index" git write-tree)" = 788d98992b96a928197aeac4fdf0279aecf17416
-            test "$("$control_engine" --version)" = 4.7.2.stable.official.ed1daf0bf
-          fi
           control_log="$RUNNER_TEMP/approved-art-source-main.log"
           "$control_engine" --headless --path "$control_project" --import 2>&1 | tee "$control_log"
           state_reference="$RUNNER_TEMP/approved-art-source-main-states.json"
@@ -151,33 +132,21 @@ jobs:
           if [[ "${{ github.event.pull_request.number }}" == 179 ]]; then
             echo "62514987be9b01eba1cc49293a8dc3ad7ecad64896f6fb035b44059e031d4c32  $state_reference" | sha256sum -c -
           fi
-          if [[ "${{ github.head_ref == 'cpk/qa/level-zero-001' }}" == true ]]; then
-            (cd tests/frame_pacing && sha256sum -c - <<'REFS'
-          aabcab9a44637390c16ccc2f632073dd6dde0c0c71011a1bc0e23d371715567c  baseline_states.json
-          554247dce786177147bc3928ba4964c41d45b26a6a20ddcf2baa11eb390cf56a  main_a7695eb_windows_states.json
-          REFS
-            )
-            digest=$(sha256sum "$state_reference" | cut -d' ' -f1)
-            case "$digest" in
-              aabcab9a44637390c16ccc2f632073dd6dde0c0c71011a1bc0e23d371715567c|62514987be9b01eba1cc49293a8dc3ad7ecad64896f6fb035b44059e031d4c32) ;;
-              *) echo "Unknown simulation control: $digest"; exit 1 ;;
-            esac
-            echo "RUNTIME_CONTROL_SHA=$digest" >> "$GITHUB_ENV"
-          fi
           echo "GODOT_BIN=$control_engine" >> "$GITHUB_ENV"
           echo "GODOT_STATE_REFERENCE=$state_reference" >> "$GITHUB_ENV"
 
       - name: Import, test and smoke-test project
+        if: github.head_ref != 'cpk/qa/level-zero-001'
         shell: bash
         run: bash scripts/validate.sh
 
       - name: Verify historical discrepancy and reject one altered Flex digit
-        if: github.event.pull_request.number == 179 || github.head_ref == 'cpk/qa/level-zero-001'
+        if: github.event.pull_request.number == 179
         shell: bash
         run: |
           set -euo pipefail
           ref="$GODOT_STATE_REFERENCE"
-          checksum="${RUNTIME_CONTROL_SHA:-62514987be9b01eba1cc49293a8dc3ad7ecad64896f6fb035b44059e031d4c32}  $ref"
+          checksum="62514987be9b01eba1cc49293a8dc3ad7ecad64896f6fb035b44059e031d4c32  $ref"
           echo "$checksum" | sha256sum -c -
           mismatch() {
             local path="$1" log="$2" status=0
@@ -194,33 +163,13 @@ jobs:
                  [0] measure (res://tests/frame_pacing/state_trace.gd:60)
           EOF
           }
-          if [[ "${RUNTIME_CONTROL_SHA:-}" == aabcab9a44637390c16ccc2f632073dd6dde0c0c71011a1bc0e23d371715567c ]]; then
-            cmp "$ref" tests/frame_pacing/baseline_states.json
-            echo "Historical A matched the positive comparison."
-          else
-            mismatch res://tests/frame_pacing/baseline_states.json "$RUNNER_TEMP/historical.log" --source-main
-            echo "::warning::Historical A comparison failed as expected. Pinned Linux B matched the candidate."
-          fi
+          mismatch res://tests/frame_pacing/baseline_states.json "$RUNNER_TEMP/historical.log" --source-main
+          echo "::warning::Historical A comparison failed as expected. Pinned Linux B matched the candidate."
           bad="$RUNNER_TEMP/altered-flex.json"
-          sed 's/"flex": "[36]/"flex": "4/' "$ref" > "$bad"
+          sed 's/"flex": "3/"flex": "4/' "$ref" > "$bad"
           jq -e --slurpfile b "$ref" ' . == ($b[0] | .flex = ("4" + .flex[1:]))' "$bad"
           mismatch "$bad" "$RUNNER_TEMP/negative.log" --expected "$bad"
           echo "$checksum" | sha256sum -c -
-
-      - name: Verify isolated Level Zero boundaries and profile bytes
-        if: github.head_ref == 'cpk/qa/level-zero-001'
-        shell: bash
-        run: |
-          set -euo pipefail
-          echo "7510fb0805f8ec9afa2ce1148a6ca50e2bb996bbc721bc6a6c4a90d68ae67fcb  tests/level_zero/imitation.png" | sha256sum -c -
-          export XDG_DATA_HOME="$(mktemp -d)"
-          profile="$XDG_DATA_HOME/godot/app_userdata/Aura Farmer/profile_v2.json"
-          mkdir -p "$(dirname "$profile")"
-          printf '%s\n' '{"runs":7}' > "$profile"
-          log="$RUNNER_TEMP/level-zero.log"
-          "$GODOT_BIN" --headless --path . --script res://tests/level_zero/test_demo.gd 2>&1 | tee "$log"
-          grep -Fx 'Level Zero contract failures: 0' "$log"
-          if grep -Eiq 'SCRIPT ERROR:|Parse Error:|(^|[[:space:]])ERROR:|Failed to load|Failed to open' "$log"; then exit 1; fi
 
       - name: Validate Six to Seven review integration
         if: ${{ ((github.head_ref == 'review/six-to-seven-gameplay-v1' && github.base_ref == 'feat/passive-vfx-lab-v1' && github.event.pull_request.head.repo.full_name == github.repository) || (github.head_ref == 'review/six-to-seven-neon-impact-v3' && github.base_ref == 'review/six-to-seven-gameplay-v1' && github.event.pull_request.head.repo.full_name == github.repository)) }}
