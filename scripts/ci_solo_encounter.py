@@ -12,6 +12,8 @@ import tempfile
 BASE = "255f35bd2d86d29522358423aac971558599056c"
 RUNTIME = "0d6f8128fdb997129de890edc6ee89f5bbc9eb90"
 TREE = "081a612e869749b03e1b96e01eac06ef2f5bca03"
+COMBINED = "e1f292aaa3bd9854e8654805831750069ae17f9e"
+NORMALIZED = "e9aedfd8461273642cc217658c597e5db9384d7f"
 CONTROL = "62514987be9b01eba1cc49293a8dc3ad7ecad64896f6fb035b44059e031d4c32"
 TRACE = "res://tests/frame_pacing/state_trace.gd"
 ENGINE = "4.7.2.stable.official.ed1daf0bf"
@@ -38,18 +40,51 @@ def guard(pr):
             and pr["head"]["ref"] == "cpk/parity/solo-encounter-001"
             and pr["base"]["ref"] == "main" and pr["base"]["sha"] == BASE
             and pr["head"]["sha"] == git("rev-parse", "HEAD"), "Unexpected PR")
-    require(git("show", "-s", "--format=%P", "HEAD") == "ef7538d20d7cb4b087ff815622ab3e1331c36ba9"
-            and git("rev-parse", "HEAD~2") == RUNTIME
-            and git("rev-parse", "HEAD~2^{tree}") == TREE
-            and git("rev-parse", "HEAD~4") == BASE and not git("status", "--porcelain"),
+    require(git("show", "-s", "--format=%P", "HEAD") == COMBINED
+            and git("rev-parse", "HEAD~7") == "6b315061a724661b09bdf8ee62e9ed3379dff06f"
+            and git("rev-parse", "HEAD~9") == RUNTIME
+            and git("rev-parse", "HEAD~9^{tree}") == TREE
+            and git("rev-parse", "HEAD~11") == BASE and not git("status", "--porcelain"),
             "Unexpected runtime tree, chain or workspace")
-    require(git("diff", "--name-status", "--no-renames", BASE, RUNTIME).splitlines() == [
-        "A\tscripts/solo_encounter.gd", "M\tscripts/solo_run.gd",
-        "M\ttests/test_run_clock.gd", "A\ttests/test_solo_encounter.gd"],
-        "Runtime scope changed")
-    require(git("diff", "--name-status", "--no-renames", RUNTIME, "HEAD").splitlines() == [
-        "M\t.github/workflows/godot-ci.yml", "A\tscripts/ci_solo_encounter.py"],
-        "CI scope changed")
+    ci = [".github/workflows/godot-ci.yml", "scripts/ci_solo_encounter.py"]
+    require(git("diff", "--name-only", COMBINED, "HEAD").splitlines() == ci,
+            "CI successor scope changed")
+    require(git("diff", "--name-status", "--no-renames", BASE, "HEAD").splitlines() == [
+        "M\t.github/workflows/godot-ci.yml",
+        "A\tassets/production/flex/ink-cels.svg",
+        "M\tscripts/arcade_presentation.gd",
+        "A\tscripts/ci_solo_encounter.py",
+        "A\tscripts/combat_ink.gd",
+        "M\tscripts/entrance_choreography.gd",
+        "M\tscripts/full_hero_atlases.gd",
+        "M\tscripts/hero_clash_hud.gd",
+        "M\tscripts/hero_entrance.gd",
+        "M\tscripts/passive_feedback.gd",
+        "M\tscripts/profile_store.gd",
+        "M\tscripts/signal_breaker_garage.gd",
+        "A\tscripts/signature_flex_art.gd",
+        "A\tscripts/solo_encounter.gd",
+        "M\tscripts/solo_run.gd",
+        "M\tscripts/weapon_presentation.gd",
+        "A\ttests/test_combat_presentation.gd",
+        "M\ttests/test_hero_entrance.gd",
+        "M\ttests/test_neon_menu_journey.gd",
+        "M\ttests/test_profile_store.gd",
+        "A\ttests/test_recovered_weapons.gd",
+        "M\ttests/test_run_clock.gd",
+        "M\ttests/test_signal_breaker_garage.gd",
+        "A\ttests/test_solo_encounter.gd",
+    ], "Combined scope changed")
+    # Restore only CI paths to base in a private index. Never touch the checkout.
+    with tempfile.TemporaryDirectory() as tmp:
+        env = dict(os.environ, GIT_INDEX_FILE=str(Path(tmp) / "index"))
+        subprocess.run(["git", "read-tree", "HEAD"], env=env, check=True)
+        subprocess.run(["git", "restore", "--staged", "--source", BASE, "--", *ci],
+                       env=env, check=True)
+        tree = subprocess.check_output(["git", "write-tree"], env=env, text=True).strip()
+        require(tree == NORMALIZED, "Combined source tree changed")
+        print("Verified combined tree", tree)
+
 
 
 def run(*args):
@@ -138,6 +173,8 @@ def inside(role, host_net):
     require(digest("/control.json") == CONTROL, "Unknown Linux B")
     run(*GODOT, "--script", "res://tests/test_solo_encounter.gd")
     run(*GODOT, "--script", "res://tests/first_playable/test_factory_routes.gd")
+    run(*GODOT, "--script", "res://tests/test_combat_presentation.gd")
+    run(*GODOT, "--script", "res://tests/test_recovered_weapons.gd")
     # Includes seeded RNG, Ruin Alley, playable slice, profile, smoke and B comparison.
     os.environ["GODOT_STATE_REFERENCE"] = "/control.json"
     run("bash", "scripts/validate.sh")

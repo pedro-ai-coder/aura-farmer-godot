@@ -26,7 +26,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.head_ref == 'cpk/parity/solo-encounter-001' && github.event.pull_request.head.sha || '' }}
-          fetch-depth: ${{ github.head_ref == 'cpk/parity/solo-encounter-001' && 5 || 1 }}
+          fetch-depth: ${{ github.head_ref == 'cpk/parity/solo-encounter-001' && 12 || 1 }}
           persist-credentials: false
 
       - name: Install Godot 4.7.2
