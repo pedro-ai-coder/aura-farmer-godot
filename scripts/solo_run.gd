@@ -5,6 +5,7 @@ signal no_u_resolved(center: Vector2, radius: float, at: float, hits: Array[Dict
 signal passive_burst_resolved(id: StringName, center: Vector2, radius: float, at: float, hits: Array[Dictionary])
 const Typography = preload("res://scripts/clean_cut_typography.gd")
 
+const Encounter = preload("res://scripts/solo_encounter.gd")
 const SoloClock = preload("res://scripts/solo_clock.gd")
 const EnemyNavigationScript = preload("res://scripts/enemy_navigation.gd")
 const HeroAnimationScript = preload("res://scripts/hero_animation.gd")
@@ -72,7 +73,6 @@ const PASSIVES := [
 const WAVE_NAMES := ["FIRST POST", "COMMENT SECTION", "GOING VIRAL", "CANCEL STORM", "FINAL RATIO"]
 const WAVE_HP := [1.0, 1.30, 1.65, 2.05, 2.50]
 const WAVE_DAMAGE := [1.0, 1.15, 1.30, 1.50, 1.75]
-const WAVE_DENSITY := [1.0, 1.20, 1.40, 1.65, 1.90]
 const FIELD := Rect2(0.0, 0.0, 1448.0, 1086.0)
 const COVERS := [Vector2(600.0, 550.0), Vector2(940.0, 680.0)]
 const CAP_LEVELS := {"common": 4, "rare": 3, "epic": 2, "legendary": 1}
@@ -128,12 +128,21 @@ var level := 1
 var xp := 0.0
 var total_xp := 0.0
 var kills := 0
-var wave := 1
-var event_index := 0
-var boss_spawned := false
+var _encounter := Encounter.new()
+var wave: int:
+    get: return _encounter.wave
+    set(value): _encounter.wave = value
+var event_index: int:
+    get: return _encounter.event_index
+    set(value): _encounter.event_index = value
+var boss_spawned: bool:
+    get: return _encounter.boss_spawned
+    set(value): _encounter.boss_spawned = value
 var terminals_destroyed := 0
 var terminals_interrupt_until := 0.0
-var spawn_timer := 0.7
+var spawn_timer: float:
+    get: return _encounter.spawn_timer
+    set(value): _encounter.spawn_timer = value
 var hurt_timer := 0.0
 var attack_flash := 0.0
 var attack_visuals: Array[Dictionary] = []
@@ -660,12 +669,9 @@ func start_run(index: int) -> void:
     xp = 0.0
     total_xp = 0.0
     kills = 0
-    wave = 1
-    event_index = 0
-    boss_spawned = false
+    _encounter = Encounter.new()
     terminals_destroyed = 0
     terminals_interrupt_until = 0.0
-    spawn_timer = 0.7
     hurt_timer = 0.0
     pending_choices = 0
     legendary_offers.clear()
@@ -722,11 +728,7 @@ func start_run(index: int) -> void:
 func _prepare_illustrated_enemy_qa() -> void:
     no_u_qa_label.text = "QA SCENARIO · ENEMY ART   /   F8 TO COMPARE"
     if illustrated_enemy_wave > 0:
-        wave = illustrated_enemy_wave
-        run_time = (wave - 1) * SoloClock.WAVE_SECONDS
-        for event: Dictionary in SoloEnemyRulesScript.EVENT_SCHEDULE:
-            if float(event["at"]) < run_time:
-                event_index += 1
+        run_time = _encounter.start_wave(illustrated_enemy_wave)
         no_u_qa_label.text = "QA SCENARIO · WAVE %d   /   F8 TO COMPARE" % wave
     if illustrated_enemy_full_build:
         for weapon_id: String in WEAPONS:
@@ -834,9 +836,7 @@ func _advance(dt: float) -> void:
     if performance_probe!=null:performance_probe.add(&"player",Time.get_ticks_usec()-perf_move_player)
     if mode != "playing": return
     if illustrated_enemy_roster.is_empty():
-        var new_wave := mini(5, 1 + int(run_time / SoloClock.WAVE_SECONDS))
-        while wave < new_wave and not boss_spawned:
-            wave += 1
+        while _encounter.advance_wave(run_time):
             combat_audio.change_wave_score(wave, run_time)
             _spawn_phase_crystal()
         _spawn_logic(dt)
@@ -1150,12 +1150,11 @@ func _move_player(dt: float) -> void:
 func _spawn_logic(dt: float) -> void:
     if enemy_v2 != null:
         return
-    if not boss_spawned and event_index < SoloEnemyRulesScript.EVENT_SCHEDULE.size() and run_time >= float(SoloEnemyRulesScript.EVENT_SCHEDULE[event_index]["at"]):
-        var event: Dictionary = SoloEnemyRulesScript.EVENT_SCHEDULE[event_index]
-        _spawn_enemy(str(event["kind"]), {"telegraph": true})
-        event_index += 1
-    if not boss_spawned and run_time >= SoloClock.BOSS_AT:
-        boss_spawned = true
+    var event_kind := _encounter.due_event(run_time)
+    if not event_kind.is_empty():
+        _spawn_enemy(event_kind, {"telegraph": true})
+        _encounter.finish_event_attempt()
+    if _encounter.enter_boss(run_time):
         for drop: Dictionary in pickups:
             if drop["kind"] == "aura": _gain_xp(float(drop["xp"]))
         pickups.clear()
@@ -1167,19 +1166,12 @@ func _spawn_logic(dt: float) -> void:
         _spawn_enemy("boss", {"pos":Vector2(724.0, 445.0), "telegraph": true})
         big_hater_presentation.entrance_at = run_time
         combat_audio.begin_boss(run_time)
-    spawn_timer -= dt
-    if spawn_timer > 0.0 or enemies.size() >= 100:
-        return
-    var idx := wave - 1
-    spawn_timer = 1.0 / (0.8 * float(WAVE_DENSITY[idx]) * (1.0 + 0.10 * fmod(run_time, SoloClock.WAVE_SECONDS) / SoloClock.WAVE_SECONDS))
-    if boss_spawned:
-        spawn_timer = 5.0
-    else:
-        var selected: String = SoloEnemyRulesScript.spawn_kind(wave, run_time, rng)
+    if _encounter.ordinary_spawn_due(dt, run_time, enemies.size()):
+        var selected := _encounter.spawn_kind(run_time, rng)
         var elites := 0
         for living: Dictionary in enemies:
             if bool(living.get("elite", false)): elites += 1
-        var elite: bool = wave >= 3 and elites < 2 and rng.randf() < 0.07
+        var elite := _encounter.roll_elite(elites, rng)
         _spawn_enemy(selected, {"telegraph": true, "elite": elite})
 
 func _spawn_enemy(kind: String, special: Dictionary = {}) -> void:
