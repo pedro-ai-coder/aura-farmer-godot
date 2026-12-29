@@ -74,8 +74,70 @@ func _verify() -> void:
         game.run_time = time
         game._open_legendary()
         _expect((game.mode == "legendary") == (time >= 360.0 and time < 595.0),"Legendary manual access respects 6:00 through 9:55 exclusive")
+    _check_encounters(game)
     game.queue_free()
     if failures.is_empty(): print("PASS: Exact canonical wave, event, Hater, boss, berserk and legendary boundaries"); quit(0)
     else:
         for failure in failures: push_error(failure)
         quit(1)
+
+class BlockedMap:
+    func in_floor(_point: Vector2, _radius: float) -> bool:
+        return false
+
+func _check_encounters(game) -> void:
+    game.start_run(0)
+    game.run_time = 600.0
+    game.spawn_timer = 0.0
+    game.pickups.append({"kind": "aura", "xp": 5.0})
+    _expect(game.rng.state == 451, "Initial encounter seed")
+    game._spawn_logic(0.1)
+    _expect(game.rng.state == 2903414013, "Only event placement consumes RNG at boss entry")
+    _expect(game.event_index == 1 and game.boss_spawned and game.total_xp == 5.0,
+        "Exactly one overdue event before boss Aura collection")
+    _expect(game.enemies.size() == 1 and game.enemies[0].kind == "boss" and game.enemies[0].id == 2,
+        "Boss clears the successful event after its ID was consumed")
+    _expect(game.spawn_timer == 5.0, "Expired boss timer resets")
+    game.start_run(0)
+    _expect(game.wave == 1 and game.event_index == 0 and not game.boss_spawned
+        and game.spawn_timer == 0.7 and game.next_enemy_id == 1 and game.rng.state == 451,
+        "Retry resets the entire schedule and seed")
+    game._toggle_pause()
+    game._process(0.2)
+    _expect(game.run_time == 0.0 and game.spawn_timer == 0.7 and game.rng.state == 451,
+        "Paused frames leave spawn clock and RNG untouched")
+    game._toggle_pause()
+    game.run_time = 135.0
+    game.map_geometry = BlockedMap.new()
+    game._spawn_logic(0.0)
+    _expect(game.event_index == 1 and game.enemies.is_empty() and game.next_enemy_id == 1
+        and game.rng.state == 992754403, "Failed event consumes 80 point pairs and advances once")
+    game.map_geometry = null
+    game.start_run(0)
+    for i in range(100):
+        game.enemies.append({"id": i + 1})
+    game.next_enemy_id = 101
+    game.spawn_timer = 0.0
+    game._spawn_logic(0.25)
+    _expect(game.spawn_timer == -0.25 and game.rng.state == 451, "Cap retains overdue timer")
+    game.enemies.pop_back()
+    game._spawn_logic(0.0)
+    _expect(game.rng.state == 1199730594, "Wave one draws kind and one position pair")
+    _expect(game.enemies.size() == 100 and game.enemies.back().id == 101
+        and game.spawn_timer == 1.25, "First vacancy spawns immediately")
+    game.start_run(0)
+    game.wave = 3
+    game.event_index = 1
+    game.run_time = 240.0
+    game.spawn_timer = 0.0
+    game._spawn_logic(0.0)
+    _expect(game.rng.state == 2903414013 and game.enemies[0].kind == "beta"
+        and game.enemies[0].id == 1 and not game.enemies[0].elite, "Kind before elite roll and placement")
+    if game.no_u_qa_label == null:
+        game.no_u_qa_label = Label.new()
+        game.add_child(game.no_u_qa_label)
+    game.illustrated_enemy_wave = 4
+    game.start_run(0)
+    _expect(game.wave == 4 and game.run_time == 360.0 and game.event_index == 2,
+        "Illustrated startup skips only past events")
+    game.illustrated_enemy_wave = 0
