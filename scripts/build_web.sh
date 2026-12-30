@@ -18,14 +18,14 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 REVIEW_FEATURE=""
 REVIEW_ARGS=()
-if [[ "${VERCEL_GIT_COMMIT_REF:-}" == "cpk/parity/combat-lab-001" ]]; then
+if [[ "${VERCEL_GIT_COMMIT_REF:-}" == "cpk/qa/no-u-return-001" ]]; then
     if [[ "${VERCEL:-}" != 1 || "${VERCEL_ENV:-}" != preview ||
           "${VERCEL_GIT_REPO_OWNER:-}/${VERCEL_GIT_REPO_SLUG:-}" != pedro-ai-coder/aura-farmer-godot ||
           "${ENEMY_ROSTER_REVIEW:-0}" != 0 || "${PERFORMANCE_REVIEW:-0}" != 0 ||
           ! "${VERCEL_GIT_COMMIT_SHA:-}" =~ ^[0-9a-f]{40}$ ||
-          "$(sha256sum tests/passive_vfx_lab/{main.tscn,lab.gd,lab_run.gd,candidate_feedback.gd,scenario_builds.gd,qa_recorder.gd,prepare_review_export.py,prepare_web_preview.py} | sha256sum | cut -d' ' -f1)" != 681fa128a723fa3a74df28c58f7df06c793907791d0c45824dcba7e08f22a03e ||
+          "$(sha256sum tests/passive_vfx_lab/{main.tscn,lab.gd,lab_run.gd,candidate_feedback.gd,scenario_builds.gd,qa_recorder.gd,prepare_review_export.py,prepare_web_preview.py} | sha256sum | cut -d' ' -f1)" != 75ad0f67613899685ee55f1423598b9923fcc598638629ae5004d4ba2547ae92 ||
           ( -e .git && ( "$(git rev-parse HEAD)" != "$VERCEL_GIT_COMMIT_SHA" ||
-            "$(git rev-parse HEAD:tests/passive_vfx_lab)" != f459c32d0cd4b6f46c821bac830dafc781a3bdd1 ) ) ]]; then
+            "$(git rev-parse HEAD:tests/passive_vfx_lab)" != 2c636e63e9aa5e148c94fe0d2057b698826cbbc5 ) ) ]]; then
         echo "ERROR: Unsafe Combat Lab preview context" >&2
         exit 2
     fi
