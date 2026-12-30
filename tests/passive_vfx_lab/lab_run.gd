@@ -2,6 +2,30 @@ extends "res://scripts/solo_run.gd"
 
 signal pause_requested
 
+# Lab only. Keep V4's resolved contacts, lethal classification and live ATK markers.
+class ReturnSlash extends "res://scripts/vfx/no_u_v4.gd":
+    func draw_ground(canvas: CanvasItem, now: float, reduced: bool) -> void:
+        var age := now - _at
+        if age < 0.0 or age >= 0.32 or _incoming == Vector2.ZERO:
+            return
+        # The approved slash points right. Aim it back toward the source.
+        var reach := 46.0 if reduced else lerpf(26.0, 66.0, smoothstep(0.0, 0.19, age))
+        _paint(canvas, 2, _origin + _incoming * reach, Vector2(78, 34),
+            1.0 - smoothstep(0.10, 0.32, age), _incoming.angle())
+
+    func draw_contacts(canvas: CanvasItem, now: float, _reduced: bool) -> void:
+        var age := now - _at
+        if age < 0.0 or age >= 0.42:
+            return
+        var fade := 1.0 - smoothstep(0.08, 0.42, age)
+        var lethal := _lethal.values()
+        for point in _contacts:
+            if point in lethal:
+                _paint(canvas, 1, point, Vector2(32, 32), fade)
+            else:
+                _paint(canvas, 2, point, Vector2(32, 15), fade, _origin.angle_to_point(point))
+
+
 const BurstVfx := preload("res://scripts/vfx/six_to_seven.gd")
 const CandidateFeedback := preload("res://tests/passive_vfx_lab/candidate_feedback.gd")
 const Builds := preload("res://tests/passive_vfx_lab/scenario_builds.gd")
@@ -73,6 +97,8 @@ func stage(id: String, dense: bool, overlap: bool, reduced: bool, with_hud: bool
             role = "ranged"
     var index := ["ranged", "melee", "tank"].find(role)
     start_run(index)
+    if candidate and id == "no-u":
+        no_u_vfx = ReturnSlash.new()
     run_time = START
     rng.seed = SEED
     spawn_timer = INF
@@ -121,6 +147,9 @@ func stage(id: String, dense: bool, overlap: bool, reduced: bool, with_hud: bool
         passive_timers["big_chad_next"] = START + 1.0
     if _passive_level("no-u") > 0:
         passive_timers["no_u_next"] = START + 1.08
+    if id == "no-u" and not dense:
+        # Both low-density panes take the same telegraphed hit after readiness.
+        _schedule_hazard(player_pos, 60, 1.6, 0.12, 8, "circle", Vector2.LEFT, enemies[0])
     if dense:
         for index_in_crowd in range(42):
             var offset := Vector2.from_angle(float(index_in_crowd) * 2.399963) * (122.0 + float(index_in_crowd % 8) * 26.0)
