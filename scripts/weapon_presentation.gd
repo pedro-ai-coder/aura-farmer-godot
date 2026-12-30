@@ -20,6 +20,22 @@ var gesture_cursor:=0
 var impact_cursor:=0
 var emitted_contacts:=0
 var audio_feedback
+const Ink = preload("res://scripts/combat_ink.gd")
+const FEED_TINT := Color("c483ff")
+const TINT := {"ratio-blaster":Ink.PINK,
+    "keyboard-warrior":Ink.BLUE,"touch-grass":Color("aeff51"),"ban-hammer":Ink.FIRE,
+    "cope-shield":Ink.ICE,"personal-space":Color("b78bff"),"chad-hands":Ink.GOLD}
+var original_kit := ""
+var marked: Array[Dictionary] = []
+
+func reviewed(id: String) -> bool:
+    match original_kit:
+        "sigma": return id == "ratio-blaster"
+        "cool-kid": return id in ["keyboard-warrior","touch-grass","ban-hammer"]
+        "alpha": return id in ["cope-shield","personal-space","chad-hands"]
+    return false
+
+var sigma_feed := false
 var cap_atlas: Texture2D
 var cap_region:=Rect2()
 ## Local to the approved Sigma release cell 42. Text-free cap and its short
@@ -27,6 +43,8 @@ var cap_region:=Rect2()
 const CAP_REGION:=Rect2(126,41,44,32)
 
 func prepare_identity(hero_id: String, appearance: String, sheets) -> void:
+    original_kit = hero_id if appearance == "original" else ""
+    sigma_feed = hero_id == "sigma" and appearance == "original"
     cap_atlas=null;cap_region=Rect2()
     if hero_id!="sigma" or appearance!="original":return
     var entry: Dictionary=sheets.manifest[sheets.slug(hero_id,appearance)]
@@ -39,6 +57,7 @@ func _init() -> void:
     for i in range(MAX_IMPACTS):impacts.append({"until":-1.0,"at":0.0,"id":"","enemy":-1,"point":Vector2.ZERO,"direction":Vector2.RIGHT,"blocked":false,"weight":1.0,"cue_key":Vector3.ZERO})
 
 func reset() -> void:
+    marked.clear()
     for event in gestures:event["until"]=-1.0;event["model"]={}
     for event in impacts:event["until"]=-1.0
     reactions.clear();replaced_cues.clear();grades.clear();gesture_cursor=0;impact_cursor=0;emitted_contacts=0
@@ -55,6 +74,9 @@ func queued(model: Dictionary, clock: float, weapons: Array, shot: bool) -> void
     grades[event["id"]]=1.0+0.04*clampi(int(event["level"])-1,0,3)+(0.08 if event["legendary"] else 0.0)
 
 func synchronize(areas: Array, shots: Array, clock: float) -> void:
+    for i in range(marked.size()-1,-1,-1):
+        if not shots.has(marked[i]): marked.remove_at(i)
+
     # Cancellation (e.g. encounter transition) cannot become a cosmetic attack.
     for event in gestures:
         if clock>float(event["until"]):continue
@@ -148,6 +170,9 @@ func draw_projectiles(canvas: CanvasItem, shots: Array, clock: float, reduced: b
         var angle:=direction.angle()
         var cap: bool=shot["id"]=="no-cap"
         canvas.draw_line(point-direction*(18.0 if cap else 24.0),point,Color(TEAL,0.55),2.0)
+        if sigma_feed and shot.id == "ratio-blaster":
+            projectile(canvas,shot,point,direction)
+            continue
         if cap:
             var bank:=0.0 if reduced else sin(clock*22.0)*0.18
             if cap_atlas!=null:
@@ -177,6 +202,16 @@ func draw_ground(canvas: CanvasItem, pending: Array, clock: float, reduced: bool
             if half<PI and not warning:
                 canvas.draw_line(center,center+facing.rotated(-half)*radius,Color(color,0.20*fade),1.0)
                 canvas.draw_line(center,center+facing.rotated(half)*radius,Color(color,0.20*fade),1.0)
+        if reviewed(area.id) and area.shape != "line":
+            draw_sweep(canvas,area,age,fade,reduced)
+            continue
+        if sigma_feed and area["id"] == "brainrot-feed" and area.shape != "line":
+            var u := 0.80 if reduced else clampf(age/0.18,0,1)
+            sprite(canvas,Art.TEXTURES["brainrot-feed"],center+Vector2(0,-16),Vector2(32,38),0,Color(Color.WHITE,fade))
+            for i in 4:
+                var pos := center+Vector2.from_angle(PI*0.5*i+0.4)*(radius*0.62 if age < 0 else radius*(0.39+u*0.4))
+                Ink.type(canvas,pos,["#","?!","@","xD"][i],14,Color(FEED_TINT,fade),0.22 if i%2 else -0.22)
+            continue
         if area["id"]=="brainrot-feed":
             sprite(canvas,Art.TEXTURES["brainrot-feed"],center+Vector2(0,-16),Vector2(26,32),0,Color(1,1,1,fade))
             if not warning:
@@ -261,7 +296,90 @@ func draw_impacts(canvas: CanvasItem, clock: float, reduced: bool) -> void:
         var fade:=clampf(1.0-age/0.18,0,1)
         if event["blocked"]:
             canvas.draw_arc(point,10,0,TAU,16,Color("4ea3ff",fade),2.5);continue
+        if reviewed(id):
+            draw_contact(canvas,event,fade,reduced)
+            continue
+        if sigma_feed and id == "brainrot-feed":
+            Ink.type(canvas,point,"?!",18,Color(FEED_TINT,fade),0.18)
+            continue
         var cell:=0 if id in ["no-cap","ban-hammer","chad-hands"] else 1 if id in ["ratio-blaster","keyboard-warrior","touch-grass"] else 2
         var extent:=(30.0 if id in ["ban-hammer","chad-hands"] else 23.0)*float(event["weight"])
         if not reduced:extent*=1.0+0.18*sin(clampf(age/0.18,0,1)*PI)
         canvas.draw_texture_rect_region(Art.IMPACTS,Rect2(point-Vector2.ONE*extent*0.5,Vector2.ONE*extent),Rect2(cell*64,0,64,64),Color(1,1,1,fade))
+
+func projectile(c: CanvasItem, shot: Dictionary, p: Vector2, d: Vector2) -> void:
+    var streak := marked.has(shot)
+    var color: Color = Ink.WHITE if streak else TINT[shot.id]
+    var n := d.orthogonal()
+    var angle := d.angle()
+    for i in [-1,1]:
+        var at: Vector2 = p+n*6*i
+        Ink.shape(c,[at-d*(47 if streak else 27),at-d*4+n*2,at-d*7-n],Color(Ink.GOLD if streak else color,0.84))
+    if streak:
+        Ink.spark(c,p-d*24,angle+PI,32,Ink.WHITE)
+    sprite(c,Art.BOLT,p,Vector2(32,14),angle)
+    c.draw_line(p-d*19-n*6,p-d*13+n*6,Ink.PINK,3)
+    for i in [-1,1]: c.draw_circle(p-d*16+(d*6-n*4)*i,2,Ink.WHITE)
+
+func draw_sweep(c: CanvasItem, a: Dictionary, age: float, fade: float, still: bool) -> void:
+    var p: Vector2 = a.center
+    var d: Vector2 = a.facing
+    var r: float = a.radius
+    var half := deg_to_rad(a.arc/2.0)
+    var color := Color(TINT[a.id],fade)
+    var u := 0.80 if still else clampf(age/0.18,0,1)
+    var second: bool = a.get("second",false)
+    if age < 0:
+        if a.id == "ban-hammer":
+            for i in 3:
+                var at := p+d*r*(0.44+i*0.16)
+                c.draw_line(at-d.orthogonal()*9,at+d.orthogonal()*9,Color(Ink.FIRE,0.55),4)
+        return
+    var start := d.angle()+half*(1 if second else -1)
+    var span := half*(-2 if second else 2)
+    match a.id:
+        "keyboard-warrior","touch-grass","cope-shield","ban-hammer":
+            Ink.sweep(c,p,start,span,r-2,14,Color(Ink.BLACK,0.65*fade))
+            Ink.sweep(c,p,start,span,r-3,10,color)
+            Ink.sweep(c,p,start,span,r-5,3,Color(Ink.WHITE,fade))
+            if a.id == "keyboard-warrior":
+                for i in 2:
+                    var q := p+Vector2.from_angle(start+span*(0.21+i*0.48))*r*(0.52+0.28*u)
+                    Ink.key(c,q,"X" if second else "Z",color,0.32 if second else -0.29)
+            elif a.id == "touch-grass":
+                for i in 6:
+                    var v := Vector2.from_angle(start+span*(0.09+i*0.16))
+                    var q := p+v*r*(0.5+0.29*u)
+                    Ink.shape(c,[q-v*9,q+v.orthogonal()*5,q+v*13-v.orthogonal()*4,q-v.orthogonal()*4],color,3)
+            elif a.id == "ban-hammer":
+                Ink.type(c,p+d*r*0.58,"BAN",18,color,-0.16)
+            else:
+                for i in 4:
+                    var v := Vector2.from_angle(start+span*(0.12+0.25*i))
+                    c.draw_line(p+v*r*0.58,p+v*r*0.81,color,4)
+        "personal-space":
+            for i in 8:
+                var v := Vector2.from_angle(i*PI*0.25)
+                var q := p+v*r*(0.48+0.47*u)
+                c.draw_polyline([q-v*10+v.orthogonal()*9,q,q-v*10-v.orthogonal()*9],color,4,true)
+        "chad-hands":
+            var q := p+d*r*(0.48+0.29*u)+d.orthogonal()*(-12 if second else 12)
+            c.draw_line(p+d*22,q,color,8)
+            sprite(c,Art.TEXTURES[a.id],q,Vector2(42,42),d.angle(),Color(Color.WHITE,fade),second)
+            if second and a.activation.get("slam",false): Ink.spark(c,q,d.angle(),23,color)
+
+func draw_contact(c: CanvasItem, e: Dictionary, fade: float, still: bool) -> void:
+    var p: Vector2 = e.point
+    var d: Vector2 = e.direction
+    var color := Color(TINT[e.id],fade)
+    var size: float = e.weight*(17 if still else 14+13*(1-fade))
+    if e.id == "keyboard-warrior":
+        Ink.key(c,p,"!",color,-0.21)
+    elif e.id == "ratio-blaster":
+        Ink.type(c,p,"%",18,color,0.18)
+    else:
+        var axis := d.angle()
+        Ink.spark(c,p,axis,size*1.35,Color(Ink.BLACK,fade))
+        Ink.spark(c,p,axis,size,color)
+        Ink.spark(c,p,axis+1.04,size*0.65,Color(Ink.WHITE,fade))
+        if e.id in ["ban-hammer","chad-hands"]: Ink.spark(c,p,axis-1.13,size,color)
