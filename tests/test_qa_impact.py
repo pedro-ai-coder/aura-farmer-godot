@@ -80,3 +80,26 @@ class Impact(unittest.TestCase):
         head = self.fixture({impact.DOC: b"Documentation"})
         with patch.dict(impact.GROUPS, labs=""):
             self.assertEqual(impact.plan(head)["proposed"], "full")
+
+    def test_rgb_shape(self):
+        source = impact.git("show", impact.BASE + ":" + impact.BUTTON)
+        for rgb in (b"13233a", b"f8c45f"):
+            line = next(row for row in source.splitlines(True) if rgb in row)
+            for replacement in (b"", line * 2, line.replace(rgb, b""),
+                                line.replace(rgb, b"abcdef0"), line.replace(rgb, b"abcdeG")):
+                bad = source.replace(line, replacement)
+                with self.subTest(replacement=replacement):
+                    self.assertFalse(impact.palette_only(bad, source))
+                    self.assertEqual(self.route({impact.BUTTON: bad})["proposed"], "full")
+
+    def test_exact_partition(self):
+        phases = [line.split()[1] for line in Path("scripts/validate.sh").read_text().splitlines()
+                  if line.startswith("run_check ")]
+        simulation = "enemy-navigation seeded-rng recovery camera-cover continuous-run run-acceptance signature-flex hero-combat run-clock run-progression profile-store catalog legendary boss-lifecycle enemy-windows ranged-sources bestiary ruin-alley passive-effects legendary-combat weapon-timing player-projectiles reconciled-floor-geometry".split()
+        source = impact.git("show", impact.BASE + ":" + impact.BUTTON)
+        color = source.replace(b"13233a", b"112233").replace(b"f8c45f", b"abcdef")
+        for change, omitted in (({impact.DOC: b"doc"}, phases), ({impact.BUTTON: color}, simulation),
+                                ({"unknown": b"new"}, [])):
+            plan = self.route(change)
+            self.assertEqual(plan["phases"], [p for p in phases if p not in omitted])
+            self.assertEqual(plan["omitted"], [p for p in phases if p in omitted])

@@ -25,8 +25,29 @@ jobs:
       - name: Checkout proposed merge
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          fetch-depth: 1
+          fetch-depth: 2
           persist-credentials: false
+
+      - name: Audit impact only (full validation remains unconditional)
+        shell: bash
+        env:
+          EVENT_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if ! (
+            [[ "$EVENT_BASE" =~ ^[0-9a-f]{40}$ ]] || exit 1
+            planner="$(mktemp "$RUNNER_TEMP/impact.XXXXXXXX.py")" || exit 1
+            git --no-replace-objects show "$EVENT_BASE:scripts/qa_impact.py" > "$planner" || exit 1
+            echo "596708b849b7568cad8784cfe92fc5c9c41054cafc77ecd36b7772a282f18b63  $planner" | sha256sum -c - || exit 1
+            python3 -I -B - "$planner" <<'PYTHON'
+          import json, os, runpy, sys
+          with open(os.environ["GITHUB_EVENT_PATH"]) as f:
+              event = json.load(f)
+          result = runpy.run_path(sys.argv[1])["shadow"](event, os.environ["GITHUB_SHA"])
+          print(json.dumps(result, sort_keys=True))
+          PYTHON
+          ); then
+            echo "No trusted impact plan. Full validation remains required."
+          fi
 
       - name: Install Godot 4.7.2
         uses: chickensoft-games/setup-godot@f166999204a4f2722c6fe042fbaa3b3ea0d9c789 # v2.4.1
