@@ -560,7 +560,7 @@ func start_selected_map(id: StringName, qa_requested: bool = false, neon_request
         if art_fixture and (not enemy_art_review or art.illustrated_enemies == null):
             return
         for kind in enemy_art_roster:
-            if not art.illustrated_enemies.runtime_ids.has(kind) or not SoloEnemyRulesScript.DATA.has(kind):
+            if not art.illustrated_enemies.runtime_ids.has(kind) or not enemy_data.has(kind):
                 return
         if enemy_lab or art_fixture:
             enemy_qa_profile = profile
@@ -742,7 +742,7 @@ func _spawn_illustrated_enemy_qa() -> void:
     var count := illustrated_enemy_roster.size()
     for index in range(count):
         var kind := illustrated_enemy_roster[index]
-        var radius := float(SoloEnemyRulesScript.DATA[kind]["radius"])
+        var radius := float(enemy_data[kind]["radius"])
         var bearing := -2.7 + index * minf(0.65, TAU / count)
         var distance := 155.0 + index * 9.0
         if kind == "ping-sniper":
@@ -834,7 +834,7 @@ func _advance(dt: float) -> void:
     if performance_probe!=null:performance_probe.add(&"player",Time.get_ticks_usec()-perf_move_player)
     if mode != "playing": return
     if illustrated_enemy_roster.is_empty():
-        var new_wave := mini(5, 1 + int(run_time / SoloClock.WAVE_SECONDS))
+        var new_wave := mini(wave_count(), 1 + int(run_time / SoloClock.WAVE_SECONDS))
         while wave < new_wave and not boss_spawned:
             wave += 1
             combat_audio.change_wave_score(wave, run_time)
@@ -921,7 +921,7 @@ func _tick_passives(dt: float) -> void:
         var weakened: Dictionary = {}
         for e: Dictionary in enemies:
             if player_pos.distance_to(e["pos"]) <= RADIUS:
-                var is_boss: bool = bool(SoloEnemyRulesScript.DATA[e["kind"]]["boss"])
+                var is_boss: bool = bool(enemy_data[e["kind"]]["boss"])
                 e["weaken"] = 0.10 if is_boss else 0.20
                 e["weaken_until"] = run_time + (2.0 if is_boss else 4.0)
                 if observed:
@@ -1055,7 +1055,7 @@ func _signature_strike(radius: float, arc: float, power: float, limit: int = 214
         hit = hit or float(enemy["hp"])+float(enemy.get("shield",0.0)) < before
         if push and enemies.has(enemy):
             if enemy["kind"] == "boss": _stagger_enemy(enemy,10.0)
-            elif not bool(SoloEnemyRulesScript.DATA[enemy["kind"]]["boss"]):
+            elif not bool(enemy_data[enemy["kind"]]["boss"]):
                 enemy["pos"] = SoloWorldRulesScript.move(enemy["pos"],(Vector2(enemy["pos"])-player_pos).normalized()*40.0,float(enemy["radius"]),map_geometry)
     if mode != "playing": return hit
     hero_state["flex_outline"] = {"until":run_time+0.22,"origin":player_pos,"facing":facing,"radius":radius,"arc":arc}
@@ -1147,14 +1147,34 @@ func _move_player(dt: float) -> void:
     _update_movement_trait(player_pos.distance_squared_to(previous) > 0.000001)
     _update_target_lock()
 
+var enemy_data: Dictionary = SoloEnemyRulesScript.DATA
+
+func encounter_at() -> float:
+    return SoloClock.BOSS_AT
+
+func encounter_kind() -> String:
+    return "boss"
+
+func encounter_warning() -> String:
+    return SoloClock.warning(run_time)
+
+func wave_count() -> int:
+    return 5
+
+func encounter_portrait(enemy: Dictionary) -> Texture2D:
+    return art.encounter_portrait(enemy, run_time)
+
+func encounter_events() -> Array:
+    return SoloEnemyRulesScript.EVENT_SCHEDULE
+
 func _spawn_logic(dt: float) -> void:
     if enemy_v2 != null:
         return
-    if not boss_spawned and event_index < SoloEnemyRulesScript.EVENT_SCHEDULE.size() and run_time >= float(SoloEnemyRulesScript.EVENT_SCHEDULE[event_index]["at"]):
-        var event: Dictionary = SoloEnemyRulesScript.EVENT_SCHEDULE[event_index]
+    if not boss_spawned and event_index < encounter_events().size() and run_time >= float(encounter_events()[event_index]["at"]):
+        var event: Dictionary = encounter_events()[event_index]
         _spawn_enemy(str(event["kind"]), {"telegraph": true})
         event_index += 1
-    if not boss_spawned and run_time >= SoloClock.BOSS_AT:
+    if not boss_spawned and run_time >= encounter_at():
         boss_spawned = true
         for drop: Dictionary in pickups:
             if drop["kind"] == "aura": _gain_xp(float(drop["xp"]))
@@ -1164,7 +1184,7 @@ func _spawn_logic(dt: float) -> void:
         weapon_areas.clear()
         hostile_shots.clear()
         hazard_zones.clear()
-        _spawn_enemy("boss", {"pos":Vector2(724.0, 445.0), "telegraph": true})
+        _spawn_enemy(encounter_kind(), {"pos":Vector2(724.0, 445.0), "telegraph": true})
         big_hater_presentation.entrance_at = run_time
         combat_audio.begin_boss(run_time)
     spawn_timer -= dt
@@ -1183,10 +1203,10 @@ func _spawn_logic(dt: float) -> void:
         _spawn_enemy(selected, {"telegraph": true, "elite": elite})
 
 func _spawn_enemy(kind: String, special: Dictionary = {}) -> void:
-    if not SoloEnemyRulesScript.DATA.has(kind):
+    if not enemy_data.has(kind):
         push_error("Unknown GDD enemy ID: " + kind)
         return
-    var stats: Dictionary = SoloEnemyRulesScript.DATA[kind]
+    var stats: Dictionary = enemy_data[kind]
     var pos: Vector2 = special.get("pos", Vector2.ZERO)
     if not special.has("pos"):
         var spawn_radius: float=float(stats["radius"])*(1.2 if bool(special.get("elite",false)) and not bool(stats["boss"]) and kind!="terminal" else 1.0)
@@ -1218,7 +1238,7 @@ func _spawn_enemy(kind: String, special: Dictionary = {}) -> void:
 func _deal_damage_to_player(amount: float, source: Dictionary = {}, contact: bool = false, hazard: bool = false) -> void:
     if mode != "playing" or hp <= 0.0 or amount <= 0.0: return
     if contact and run_time - float(hero_state["last_contact"]) < 0.25: return
-    var source_boss: bool = not source.is_empty() and bool(SoloEnemyRulesScript.DATA[source["kind"]]["boss"])
+    var source_boss: bool = not source.is_empty() and bool(enemy_data[source["kind"]]["boss"])
     if contact: hero_state["last_contact"] = run_time
     hurt_timer = 0.18
     var old_hp := hp
@@ -1438,7 +1458,7 @@ func _step_enemies(dt: float) -> void:
                 enemy["phase"] = ""
                 speed = float(enemy["speed"])
         if float(enemy.get("slow_until", 0.0)) > run_time:
-            speed *= 1.0 - minf(0.40, float(enemy.get("slow", 0.0))) * (0.5 if bool(SoloEnemyRulesScript.DATA[kind]["boss"]) else 1.0)
+            speed *= 1.0 - minf(0.40, float(enemy.get("slow", 0.0))) * (0.5 if bool(enemy_data[kind]["boss"]) else 1.0)
         if run_time >= float(enemy.get("recover_from", INF)) and run_time < float(enemy.get("recover_until", 0.0)):
             speed = 0.0
         if enemy_v2 != null and enemy_v2.stops_movement(enemy, run_time):
@@ -1524,7 +1544,7 @@ func _step_enemies(dt: float) -> void:
             _cue_enemy_pose(enemy,run_time,0.2,direction)
             var count := 0
             for ally: Dictionary in enemies:
-                if ally != enemy and not bool(SoloEnemyRulesScript.DATA[ally["kind"]]["boss"]) and Vector2(ally["pos"]).distance_to(pos) <= 160.0:
+                if ally != enemy and not bool(enemy_data[ally["kind"]]["boss"]) and Vector2(ally["pos"]).distance_to(pos) <= 160.0:
                     ally["shield"] = float(ally["max"]) * 0.15
                     ally["shield_until"] = run_time + 4.0
                     count += 1
@@ -1534,7 +1554,7 @@ func _step_enemies(dt: float) -> void:
             _cue_enemy_pose(enemy,run_time,0.2,direction)
             var healed := 0
             for ally: Dictionary in enemies:
-                if ally != enemy and ally["kind"] != "comment-mod" and not bool(SoloEnemyRulesScript.DATA[ally["kind"]]["boss"]) and Vector2(ally["pos"]).distance_to(pos) <= 180.0:
+                if ally != enemy and ally["kind"] != "comment-mod" and not bool(enemy_data[ally["kind"]]["boss"]) and Vector2(ally["pos"]).distance_to(pos) <= 180.0:
                     ally["hp"] = minf(float(ally["max"]), float(ally["hp"]) + 0.08 * float(ally["max"]))
                     healed += 1
                     if healed == 3: break
@@ -1783,13 +1803,13 @@ func _step_weapon_areas() -> void:
                     var enhanced: bool = area.get("enhanced_grass", false)
                     enemy["slow"] = maxf(float(enemy.get("slow", 0.0)) if float(enemy.get("slow_until", 0.0)) > run_time else 0.0, 0.25 if enhanced else 0.15)
                     enemy["slow_until"] = run_time + (2.0 if enhanced else 1.5)
-                elif area["id"] == "personal-space" and not bool(SoloEnemyRulesScript.DATA[enemy["kind"]]["boss"]):
+                elif area["id"] == "personal-space" and not bool(enemy_data[enemy["kind"]]["boss"]):
                     if float(enemy.get("weaken_until", 0.0)) <= run_time or float(enemy.get("weaken", 0.0)) <= 0.08:
                         enemy["weaken"] = 0.08
                         enemy["weaken_until"] = run_time + 2.0
                 elif area["id"] == "ban-hammer":
                     _stagger_enemy(enemy, 15.0)
-                    if not bool(SoloEnemyRulesScript.DATA[enemy["kind"]]["boss"]):
+                    if not bool(enemy_data[enemy["kind"]]["boss"]):
                         enemy["pos"] = SoloWorldRulesScript.move(enemy["pos"], (Vector2(enemy["pos"]) - player_pos).normalized() * 40.0, float(enemy["radius"]), map_geometry)
             if primary and area["id"] == "cope-shield" and not shield_awarded:
                 shield_awarded = true
@@ -1899,8 +1919,8 @@ func _hit_enemy(enemy: Dictionary, amount: float, primary: bool = false, weapon:
         if defeated_visuals.size() > 64: defeated_visuals.pop_front()
         enemies.erase(enemy)
         kills += 1
-        if enemy["kind"] == "boss":
-            big_hater_presentation.depart(enemy["pos"])
+        if enemy["kind"] == encounter_kind():
+            if enemy["kind"] == "boss": big_hater_presentation.depart(enemy["pos"])
             _finish(true)
             return
         if enemy["kind"] == "terminal":
@@ -2308,7 +2328,7 @@ func _use_flex() -> void:
         _grant_weapon_shield("giga-rampage", max_hp * 0.25, 6.0)
         _signature_strike(150.0,360.0,0.40*_base_power())
         for enemy: Dictionary in enemies:
-            if not bool(SoloEnemyRulesScript.DATA[enemy["kind"]]["boss"]) and player_pos.distance_to(enemy["pos"]) <= 180.0:
+            if not bool(enemy_data[enemy["kind"]]["boss"]) and player_pos.distance_to(enemy["pos"]) <= 180.0:
                 enemy["taunt_until"] = run_time + 2.0
 
 func _enable_six_to_seven_review(neon: bool = false) -> void:
@@ -2365,9 +2385,12 @@ func _finish(won: bool) -> void:
         "protection": run_metrics["protection"], "flexes": run_metrics["flexes"]
     }
     if not six_to_seven_qa and no_u_review == null and enemy_v2 == null and not illustrated_enemy_qa:
-        profile = ProfileStoreScript.record(profile, result, mode)
-        _save_profile()
+        _record_result(result)
     _show_ui()
+
+func _record_result(result: Dictionary) -> void:
+    profile = ProfileStoreScript.record(profile, result, mode)
+    _save_profile()
 
 func _load_profile() -> void:
     _restore_profile(ProfileStoreScript.load_profile())
@@ -2839,7 +2862,7 @@ func _draw_enemy_actor(e: Dictionary) -> void:
     var rendered: bool = enemy_v2 != null and enemy_v2.draw_actor(self, e, reaction, reduced)
     if not rendered and not art.draw_enemy(self, e, run_time, -1.0, reduced, reaction):
         draw_circle(e["pos"], radius, color)
-    var sprite_height := maxf(52.0, radius * (2.6 if bool(SoloEnemyRulesScript.DATA[e["kind"]]["boss"]) else 3.1))
+    var sprite_height := maxf(52.0, radius * (2.6 if bool(enemy_data[e["kind"]]["boss"]) else 3.1))
     if enemy_bar_visible(e,run_time):
         var bar_pos: Vector2 = e["pos"] + Vector2(-radius, -sprite_height - 10.0)
         draw_rect(Rect2(bar_pos, Vector2(radius * 2.0, 5.0)), Color(0.13, 0.11, 0.13))
