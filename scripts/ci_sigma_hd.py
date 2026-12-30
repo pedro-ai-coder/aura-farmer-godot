@@ -10,8 +10,8 @@ import sys
 import tempfile
 
 BASE = "255f35bd2d86d29522358423aac971558599056c"
-PARENT = "5f2b3686b2e0c79f5cf79ded5e4faa0d3468ed85"
-NORMALIZED = "30e9fdc3f3ecff0bf9d785161f57c775d4735fd8"
+PARENT = "a3e00ed9349cede33343d253af8c1f06e9d890b7"
+NORMALIZED = "e448d2c0d073af629e57cd09fccb131dfe9ecdc3"
 HISTORICAL = "aabcab9a44637390c16ccc2f632073dd6dde0c0c71011a1bc0e23d371715567c"
 CONTROL = "62514987be9b01eba1cc49293a8dc3ad7ecad64896f6fb035b44059e031d4c32"
 TRACE = "res://tests/frame_pacing/state_trace.gd"
@@ -44,9 +44,10 @@ def guard(pr):
             and git("rev-parse", "HEAD^{tree}") == git("rev-parse", head + "^{tree}")
             and git("show", "-s", "--format=%P", head) == PARENT
             and not git("status", "--porcelain"), "Unexpected PR, merge or checkout")
-    ci = ["scripts/ci_sigma_hd.py", "tests/sigma_hd/check.gd"]
+    ci = ["scripts/ci_sigma_hd.py", "tests/sigma_hd/check.gd",
+          "tests/sigma_hd/garage.gd", "tests/sigma_hd/package.py"]
     require(git("diff", "--no-renames", "--name-status", PARENT, head).splitlines()
-            == ["M\t" + ci[0], "M\t" + ci[1]]
+            == ["M\t" + name for name in ci]
             and all(git("ls-tree", head, name).startswith("100644 blob ") for name in ci),
             "CI successor scope changed")
     # Restore only the runner to its published parent in a private index. Never touch the checkout.

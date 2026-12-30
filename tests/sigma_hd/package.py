@@ -7,7 +7,7 @@ SOURCE = Path(__file__).resolve().parent
 FILES = {
     "anticipation.bin": "1018cfef9d37ef21c3b2ddd9948f6a6069a24c02f80e6e9cb2707749a160b7bd",
     "front.bin": "77c8f8f4f6b61335cb61f5a57beb27c41b27e74fb8fa4dde9b9634bb91df9b88",
-    "garage.gd": "01639aa74198f8e0424e864b38e1baaa756408ce6cd3ed43c19f3ba4a4da36bb",
+    "garage.gd": "c53f865ddfda59e0988b09749d64d54437e4aed0395ac61a70148cdb5731af81",
     "garage.tscn": "507476c07032f4a790058547882bd0c1ca78a002a355ee92f6a47a4e2460ec7b",
     "idle.bin": "345ce5ff40a2f232b5aff18183afb76e8b7c3f160699b2ee31e6a021175052ad",
     "recovery.bin": "ed9709a7c46b41a3096cc4f35bb9855a57a7f4064abbfeedaa85a0fbf4a36a04",
@@ -45,7 +45,7 @@ def stage(root):
 
     names = ["project.godot", "export_presets.cfg"] + sorted("sigma_hd/" + f.name for f in out.iterdir())
     manifest = "".join(n + " " + sha256((root / n).read_bytes()).hexdigest() + "\n" for n in names)
-    if sha256(manifest.encode()).hexdigest() != "4cca8f3197ce3ab24daf7ccec6e55a487720fe15dba484246281a79660a3afcf":
+    if sha256(manifest.encode()).hexdigest() != "0975b114c7b07f1fe53fb493f257632743591fc56ca5757075f5bc2b640d7cf1":
         raise ValueError("Unexpected staged Garage inventory")
     print("Verified Sigma HD staging", sha256(manifest.encode()).hexdigest())
 

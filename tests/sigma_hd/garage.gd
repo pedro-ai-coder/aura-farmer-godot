@@ -23,7 +23,8 @@ func _ready() -> void:
             break
         poses.append(ImageTexture.create_from_image(image))
     overlay = _image(hero_art)
-    overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    # Keep zero anchors: full-rect offsets can retain fractional entry rounding.
+    hero_art.resized.connect(_fit_overlay)
     ui.add_child(compare)
     compare.position = Vector2(8, 4)
     compare.focus_mode = Control.FOCUS_NONE
@@ -40,7 +41,11 @@ func _toggle() -> void:
     use_hd = not use_hd
     _sync_pose()
 
+func _fit_overlay() -> void:
+    overlay.size = hero_art.size
+
 func _sync_pose() -> void:
+    _fit_overlay()
     var index: int = showcase.current_frame
     compare.visible = showcase.identity == "the-sigma" and not selection_open
     var hd: bool = showcase.identity == "the-sigma" and use_hd and index >= 0 and index < poses.size()

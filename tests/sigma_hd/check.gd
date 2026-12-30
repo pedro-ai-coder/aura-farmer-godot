@@ -49,6 +49,7 @@ func check() -> void:
             quit(1)
             return
         if not (g.overlay.texture == g.poses[index] and g.overlay.size == g.hero_art.size):
+            geometry(g, index)
             push_error("Garage HD: HD texture and size")
             quit(1)
             return
@@ -72,6 +73,33 @@ func check() -> void:
             return
         g.compare.pressed.emit()
         print(index, " ", home, " feet ", feet)
+    # Exercise the hosted tween sample and a nearby float rounding boundary.
+    for offset in [1.35519623756409, 1.35529623756409]:
+        g.showcase.age = 0.15253666666667
+        g.showcase.entry_offset = offset
+        g.showcase._process(0.0)
+        g._sync_pose()
+        if not matches(g, 1):
+            quit(1)
+            return
+        g.showcase.entry_offset = 0.0
+        g.hero_art.rotation = 0.0
+        g._layout()
+        g._sync_pose()
+        if not matches(g, 1):
+            quit(1)
+            return
+    root.size = Vector2i(390, 844)
+    g.game.presentation._window_changed()
+    await process_frame
+    g._layout()
+    for index in [1, 2, 0, 3]:
+        g.showcase._show_frame(index)
+        g._sync_pose()
+        if not matches(g, index):
+            quit(1)
+            return
+    print("Narrow ", g.view, " hero ", g.hero_art.size)
     for i in range(1, 6):
         g.select_identity(i)
         g._sync_pose()
@@ -95,3 +123,16 @@ func check() -> void:
         return
     print("PASS Garage HD: four poses, original geometry, five exclusions, reduced motion, empty fallback")
     quit()
+
+func geometry(g, index: int) -> void:
+    print("Pose ", index, " current ", g.showcase.current_frame,
+        " texture ", g.overlay.texture, " expected ", g.poses[index],
+        " HD %.9f %.9f parent %.9f %.9f" % [g.overlay.size.x, g.overlay.size.y,
+        g.hero_art.size.x, g.hero_art.size.y], " transforms ",
+        g.overlay.get_global_transform(), " / ", g.hero_art.get_global_transform())
+
+func matches(g, index: int) -> bool:
+    geometry(g, index)
+    return g.overlay.texture == g.poses[index] and g.overlay.size == g.hero_art.size \
+        and g.overlay.position == Vector2.ZERO and g.hero_art.size.y > 0 \
+        and g.overlay.get_global_transform() == g.hero_art.get_global_transform()
