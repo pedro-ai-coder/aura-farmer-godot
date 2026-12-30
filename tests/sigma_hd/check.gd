@@ -10,18 +10,30 @@ func check() -> void:
     g.game.presentation._window_changed()
     await process_frame
     g._layout()
-    assert(root.size == Vector2i(1920, 1080) and g.view == Vector2(1280, 720) and g.hero_art.size.y == 640)
+    print("Window ", root.size, " view ", g.view, " hero ", g.hero_art.size)
+    if not (root.size == Vector2i(1920, 1080) and g.view == Vector2(1280, 720) and g.hero_art.size.y == 640):
+        push_error("Garage HD: desktop layout")
+        quit(1)
+        return
     await process_frame
     await process_frame
-    assert(g.active and g.overlay.visible and g.poses.size() == 4)
+    if not (g.active and g.overlay.visible and g.poses.size() == 4):
+        push_error("Garage HD: initial HD selection")
+        quit(1)
+        return
     for expected in [false, true]:
         for down in [true, false]:
             var event := InputEventMouseButton.new()
             event.position = g.compare.get_global_rect().get_center()
             event.button_index = MOUSE_BUTTON_LEFT
             event.pressed = down
+            print("Button ", g.compare.get_global_rect(), " input ", event.position, " down ", down)
             root.push_input(event, true)
-        assert(g.overlay.visible == expected)
+        print("Expected HD ", expected, " observed ", g.overlay.visible, " age ", g.showcase.age, " offset ", g.showcase.entry_offset)
+        if not (g.overlay.visible == expected):
+            push_error("Garage HD: A/B click")
+            quit(1)
+            return
     g.showcase.transition.kill()
     g.showcase.entry_offset = 0.0
     g.hero_art.rotation = 0.0
@@ -32,27 +44,54 @@ func check() -> void:
         var original = g.hero_art.texture
         var feet = g.environment.hero_feet
         var home = g.showcase.home
-        assert(original.get_size() == Vector2(259, 298))
-        assert(g.overlay.texture == g.poses[index] and g.overlay.size == g.hero_art.size)
-        assert(g.overlay.get_global_transform() == g.hero_art.get_global_transform())
+        if not (original.get_size() == Vector2(259, 298)):
+            push_error("Garage HD: original crop")
+            quit(1)
+            return
+        if not (g.overlay.texture == g.poses[index] and g.overlay.size == g.hero_art.size):
+            push_error("Garage HD: HD texture and size")
+            quit(1)
+            return
+        if not (g.overlay.get_global_transform() == g.hero_art.get_global_transform()):
+            push_error("Garage HD: HD transform")
+            quit(1)
+            return
         g.compare.pressed.emit()
         g._layout()
-        assert(g.hero_art.size == home.size and g.hero_art.texture.get_size() == Vector2(259, 298))
-        assert(not g.overlay.visible and g.hero_art.self_modulate.a == 1.0)
-        assert(g.hero_art.texture == original and g.environment.hero_feet == feet and g.showcase.home == home)
+        if not (g.hero_art.size == home.size and g.hero_art.texture.get_size() == Vector2(259, 298)):
+            push_error("Garage HD: original size after toggle")
+            quit(1)
+            return
+        if not (not g.overlay.visible and g.hero_art.self_modulate.a == 1.0):
+            push_error("Garage HD: original visibility")
+            quit(1)
+            return
+        if not (g.hero_art.texture == original and g.environment.hero_feet == feet and g.showcase.home == home):
+            push_error("Garage HD: texture, ground and home")
+            quit(1)
+            return
         g.compare.pressed.emit()
         print(index, " ", home, " feet ", feet)
     for i in range(1, 6):
         g.select_identity(i)
         g._sync_pose()
-        assert(not g.overlay.visible and not g.compare.visible and g.hero_art.self_modulate.a == 1.0)
+        if not (not g.overlay.visible and not g.compare.visible and g.hero_art.self_modulate.a == 1.0):
+            push_error("Garage HD: other identity")
+            quit(1)
+            return
     g.game.profile.settings.reducedMotion = true
     g.select_identity(0)
     await process_frame
     await process_frame
-    assert(g.overlay.texture == g.poses[0] and g.hero_art.rotation == 0)
+    if not (g.overlay.texture == g.poses[0] and g.hero_art.rotation == 0):
+        push_error("Garage HD: reduced motion")
+        quit(1)
+        return
     g.poses.clear()
     g._sync_pose()
-    assert(not g.overlay.visible and g.hero_art.self_modulate.a == 1.0)
+    if not (not g.overlay.visible and g.hero_art.self_modulate.a == 1.0):
+        push_error("Garage HD: empty fallback")
+        quit(1)
+        return
     print("PASS Garage HD: four poses, original geometry, five exclusions, reduced motion, empty fallback")
     quit()

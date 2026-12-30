@@ -10,8 +10,8 @@ import sys
 import tempfile
 
 BASE = "255f35bd2d86d29522358423aac971558599056c"
-PARENT = "e1ff853dc8a56ff88cbdcca2d2cc83bcc8ee938c"
-NORMALIZED = "5d52f5a09f5aa7b4f5cf0cfc1cad280d67dcebef"
+PARENT = "5f2b3686b2e0c79f5cf79ded5e4faa0d3468ed85"
+NORMALIZED = "30e9fdc3f3ecff0bf9d785161f57c775d4735fd8"
 HISTORICAL = "aabcab9a44637390c16ccc2f632073dd6dde0c0c71011a1bc0e23d371715567c"
 CONTROL = "62514987be9b01eba1cc49293a8dc3ad7ecad64896f6fb035b44059e031d4c32"
 TRACE = "res://tests/frame_pacing/state_trace.gd"
@@ -44,16 +44,16 @@ def guard(pr):
             and git("rev-parse", "HEAD^{tree}") == git("rev-parse", head + "^{tree}")
             and git("show", "-s", "--format=%P", head) == PARENT
             and not git("status", "--porcelain"), "Unexpected PR, merge or checkout")
-    ci = [".github/workflows/godot-ci.yml", "scripts/ci_sigma_hd.py"]
+    ci = ["scripts/ci_sigma_hd.py", "tests/sigma_hd/check.gd"]
     require(git("diff", "--no-renames", "--name-status", PARENT, head).splitlines()
-            == ["M\t" + ci[0], "A\t" + ci[1]]
+            == ["M\t" + ci[0], "M\t" + ci[1]]
             and all(git("ls-tree", head, name).startswith("100644 blob ") for name in ci),
             "CI successor scope changed")
-    # Restore only CI paths to base in a private index. Never touch the checkout.
+    # Restore only the runner to its published parent in a private index. Never touch the checkout.
     with tempfile.TemporaryDirectory() as tmp:
         env = dict(os.environ, GIT_INDEX_FILE=str(Path(tmp) / "index"))
         subprocess.run(["git", "read-tree", "HEAD"], env=env, check=True)
-        subprocess.run(["git", "restore", "--staged", "--source", BASE, "--", *ci],
+        subprocess.run(["git", "restore", "--staged", "--source", PARENT, "--", ci[0]],
                        env=env, check=True)
         tree = subprocess.check_output(["git", "write-tree"], env=env, text=True).strip()
         require(tree == NORMALIZED, "Combined source tree changed")
@@ -62,13 +62,17 @@ def guard(pr):
 
 
 def run(*args):
-    result = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    for line in result.stdout.splitlines():
-        print("  |", line)
+    print("Starting", *args, flush=True)
+    lines = []
+    with subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as result:
+        for line in result.stdout:
+            lines.append(line)
+            print("  |", line, end="", flush=True)
+    output = "".join(lines)
     require(result.returncode == 0 and not re.search(
-        r"SCRIPT ERROR:|Parse Error:|(^|\s)ERROR:|Failed to (load|open)", result.stdout, re.I),
+        r"SCRIPT ERROR:|Parse Error:|(^|\s)ERROR:|Failed to (load|open)", output, re.I),
         f"Failed {args}")
-    return result.stdout
+    return output
 
 
 def mismatch(path, *args):
@@ -115,8 +119,8 @@ def inside(role, host_net):
         with tempfile.TemporaryDirectory() as tmp:
             for name in ("project.godot", "export_presets.cfg"):
                 shutil.copyfile(name, Path(tmp) / name)
-            run("python3", "tests/sigma_hd/package.py", "stage", tmp)
-        log = run(*GODOT, "--script", "res://tests/sigma_hd/check.gd")
+            run("timeout", "-k", "5", "60", "python3", "tests/sigma_hd/package.py", "stage", tmp)
+        log = run("timeout", "-k", "5", "90", *GODOT, "--script", "res://tests/sigma_hd/check.gd")
         require("PASS Garage HD: four poses, original geometry, five exclusions, reduced motion, empty fallback"
                 in log.splitlines(), "Garage check did not finish")
         return
