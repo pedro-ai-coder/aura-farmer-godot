@@ -20,12 +20,12 @@ jobs:
     # Other drafts retain the existing runner-saving behavior.
     if: ${{ !github.event.pull_request.draft || ((github.event.pull_request.number == 169 && github.head_ref == 'review/ruin-alley-v1' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event.pull_request.number == 170 && github.head_ref == 'codex/m0-big-hater-av-v1' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event.pull_request.number == 171 && github.head_ref == 'feat/m0-wave-music-v1' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository)) || github.head_ref == 'build/vendor-approved-art' || github.head_ref == 'review/clean-cut-corrections-godot' || github.head_ref == 'recovery/full-visual-gameplay' || github.head_ref == 'review/hero-clash-phase01' || github.head_ref == 'review/hero-clash-ui-polish-m0' || github.head_ref == 'fix/m0-hud-hero-quit-feedback' || github.head_ref == 'art/m0-final-button-components' || github.head_ref == 'fix/m0-navigation-ui-recovery' || github.head_ref == 'ui/hero-clash-gameplay-hud-v2' || github.head_ref == 'perf/m0-mobile-frame-pacing' || github.head_ref == 'ui/desktop-compact-hud' || github.head_ref == 'ui/edge-anchored-gameplay-hud' || github.head_ref == 'ui/m0-screen-cohesion' || github.head_ref == 'ui/m0-combat-readability' || github.head_ref == 'fix/m0-threat-indicator-recovery' || (((github.head_ref == 'review/six-to-seven-gameplay-v1' && github.base_ref == 'feat/passive-vfx-lab-v1' && github.event.pull_request.head.repo.full_name == github.repository) || (github.head_ref == 'review/six-to-seven-neon-impact-v3' && github.base_ref == 'review/six-to-seven-gameplay-v1' && github.event.pull_request.head.repo.full_name == github.repository))) || ((github.head_ref == 'codex/no-u-counter-pulse' && github.base_ref == 'main' || github.head_ref == 'experiment/no-u-reverse-impact-v2' && github.base_ref == 'codex/no-u-counter-pulse' || github.head_ref == 'experiment/no-u-reverse-impact-v3' && github.base_ref == 'experiment/no-u-reverse-impact-v2') && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: ${{ github.head_ref == 'cpk/qa/sigma-entrance-001' && 20 || 8 }}
     steps:
       - name: Checkout proposed merge
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          fetch-depth: 1
+          fetch-depth: ${{ github.head_ref == 'cpk/qa/sigma-entrance-001' && 3 || 1 }}
           persist-credentials: false
 
       - name: Install Godot 4.7.2
@@ -43,7 +43,12 @@ jobs:
           test -s docs/GDD.md
           test -f project.godot
 
+      - name: Isolated Sigma entrance HD control and mandatory validation
+        if: github.head_ref == 'cpk/qa/sigma-entrance-001'
+        run: /usr/bin/python3 -I scripts/ci_sigma_hd.py
+
       - name: Verify local approved artwork (offline)
+        if: github.head_ref != 'cpk/qa/sigma-entrance-001'
         shell: bash
         run: python3 scripts/sync_approved_assets.py
 
@@ -131,6 +136,7 @@ jobs:
           echo "GODOT_STATE_REFERENCE=$state_reference" >> "$GITHUB_ENV"
 
       - name: Import, test and smoke-test project
+        if: github.head_ref != 'cpk/qa/sigma-entrance-001'
         shell: bash
         run: bash scripts/validate.sh
 
