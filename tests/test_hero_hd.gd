@@ -67,6 +67,20 @@ func verify() -> void:
         entrance.skip.pressed.emit()
         if stage.hd != null or (atlas != null and atlas.get_ref() != null) or game.mode != "playing":
             return fail("Entrance handoff: " + id)
+        var kit: String = game.hero.id if slot < 3 else ""
+        if game.weapon_presentation.original_kit != kit or game.weapon_presentation.sigma_feed != (slot == 0):
+            return fail("Weapon presentation after handoff: " + id)
+        if (game.signature != null) != (slot in [1,2]):
+            return fail("Flex presentation after handoff: " + id)
+        if slot == 1:
+            # Controlled first beat after ordinary Garage, map and Skip.
+            game.aura = 100
+            game._use_flex()
+            game.flex_age = 0.35
+            game._step_signature_flex()
+            if game.signature.strike.get("index", -1) != 0 or game.signature.KEYS[0] != "Q":
+                return fail("CTRL Chaos opening beat")
+            print("PASS CTRL Chaos first beat after ordinary Skip")
         game._return_to_menu()
         garage._process(0)
         print("PASS ",id," ",arena," fallback=",fallback)
