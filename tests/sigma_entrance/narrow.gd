@@ -17,6 +17,9 @@ func usable(g, e) -> bool:
 func verify():
     var g = load("res://tests/sigma_entrance/garage.tscn").instantiate()
     root.add_child(g)
+    if cool:
+        g.select_identity(1)
+        g._sync_pose()
     var game = g.game
     root.size = Vector2i(390, 844)
     game.presentation._window_changed()
@@ -34,7 +37,7 @@ func verify():
         quit(1)
         return
     var sheet: WeakRef = weakref(g.entrance_sheets)
-    var atlas: WeakRef = weakref(g.entrance_sheets.texture("sigma","original","atlas"))
+    var atlas: WeakRef = weakref(g.entrance_sheets.texture("cool-kid" if cool else "sigma","original","atlas"))
     click(g.switch_art)
     root.size = Vector2i(320, 640)
     game.presentation._window_changed()

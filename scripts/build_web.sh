@@ -18,12 +18,12 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 REVIEW_FEATURE=""
 REVIEW_ARGS=()
-if [[ "${VERCEL_GIT_COMMIT_REF:-}" == "cpk/qa/sigma-entrance-001" ]]; then
+if [[ "${VERCEL_GIT_COMMIT_REF:-}" == "cpk/qa/cool-kid-hd-001" ]]; then
     [[ "${VERCEL_ENV:-}" == preview && "${VERCEL:-}" == 1 &&
        "${VERCEL_GIT_REPO_OWNER:-}" == pedro-ai-coder && "${VERCEL_GIT_REPO_SLUG:-}" == aura-farmer-godot &&
        "${VERCEL_GIT_COMMIT_SHA:-}" =~ ^[0-9a-f]{40}$ &&
        "${ENEMY_ROSTER_REVIEW:-0}" == 0 && "${PERFORMANCE_REVIEW:-0}" == 0 ]] || exit 2
-    REVIEW_FEATURE=sigma_entrance
+    REVIEW_FEATURE=cool_kid_hd
 elif [[ "${ENEMY_ROSTER_REVIEW:-0}" == "1" ]]; then
     if [[ -n "${VERCEL_ENV:-}" && "${VERCEL_ENV:-}" != "preview" ]]; then
         echo "ERROR: Enemy Roster Review requires the Vercel Preview environment." >&2
@@ -148,8 +148,8 @@ run_godot() {
 EXPORT_ROOT="$ROOT"
 EXPORT_PRESET="Web"
 python3 scripts/verify_illustrated_enemy_pack.py
-if [[ "$REVIEW_FEATURE" == sigma_entrance ]]; then
-    EXPORT_ROOT="$WORKDIR/sigma_entrance_preview"
+if [[ "$REVIEW_FEATURE" == cool_kid_hd ]]; then
+    EXPORT_ROOT="$WORKDIR/cool_kid_hd_preview"
     mkdir "$EXPORT_ROOT"
     cp -a --reflink=auto assets docs scenes scripts web project.godot export_presets.cfg "$EXPORT_ROOT/"
     python3 tests/sigma_hd/package.py stage "$EXPORT_ROOT"
@@ -186,7 +186,7 @@ for file in platform.js aura.webmanifest fullscreen-button.png fullscreen-button
     fi
 done
 pack_mode=ordinary
-if [[ "$REVIEW_FEATURE" == sigma_entrance ]]; then pack_mode=sigma_entrance; fi
+if [[ "$REVIEW_FEATURE" == cool_kid_hd ]]; then pack_mode=cool_kid_hd; fi
 python3 tests/sigma_hd/package.py "$pack_mode" "build/web/$EXPORT_BASENAME.pck"
 python3 scripts/check_icon_pack.py "build/web/$EXPORT_BASENAME.pck"
 python3 scripts/verify_typography.py "build/web/$EXPORT_BASENAME.pck"
@@ -208,9 +208,9 @@ if [[ "$REVIEW_FEATURE" == "enemy_art_review" ]]; then
     python3 scripts/verify_illustrated_enemy_pack.py --review "build/web/$EXPORT_BASENAME.pck"
 else
     # Keep the source tree out of res:// so editor-only files cannot satisfy a pack check.
-    if [[ "$REVIEW_FEATURE" == sigma_entrance ]]; then
+    if [[ "$REVIEW_FEATURE" == cool_kid_hd ]]; then
         run_godot demo-entry --headless --path "$WORKDIR" --main-pack "$ROOT/build/web/$EXPORT_BASENAME.pck" --script "$ROOT/tests/sigma_hd/check_entry.gd"
-        grep -Fxq "Verified Sigma entrance and Garage HD" "$WORKDIR/demo-entry.log"
+        grep -Fxq "Verified Sigma and Cool Kid entrance and Garage HD" "$WORKDIR/demo-entry.log"
     fi
     run_godot ordinary-enemies --headless --path "$WORKDIR" --main-pack "$ROOT/build/web/$EXPORT_BASENAME.pck" --script "$ROOT/tests/check_ordinary_enemy_pack.gd"
 fi

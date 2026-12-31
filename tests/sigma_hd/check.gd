@@ -1,11 +1,16 @@
 extends SceneTree
 
+var cool := "--cool" in OS.get_cmdline_user_args()
+
 func _initialize() -> void:
     call_deferred("check")
 
 func check() -> void:
     var g = load("res://tests/sigma_hd/garage.tscn").instantiate()
     root.add_child(g)
+    if cool:
+        g.select_identity(1)
+        g._sync_pose()
     root.size = Vector2i(1920, 1080)
     g.game.presentation._window_changed()
     await process_frame
@@ -44,7 +49,7 @@ func check() -> void:
         var original = g.hero_art.texture
         var feet = g.environment.hero_feet
         var home = g.showcase.home
-        if not (original.get_size() == Vector2(259, 298)):
+        if not (original.get_size() == (Vector2(242, 308) if cool else Vector2(259, 298))):
             push_error("Garage HD: original crop")
             quit(1)
             return
@@ -59,7 +64,7 @@ func check() -> void:
             return
         g.compare.pressed.emit()
         g._layout()
-        if not (g.hero_art.size == home.size and g.hero_art.texture.get_size() == Vector2(259, 298)):
+        if not (g.hero_art.size == home.size and g.hero_art.texture.get_size() == (Vector2(242, 308) if cool else Vector2(259, 298))):
             push_error("Garage HD: original size after toggle")
             quit(1)
             return
@@ -100,7 +105,7 @@ func check() -> void:
             quit(1)
             return
     print("Narrow ", g.view, " hero ", g.hero_art.size)
-    for i in range(1, 6):
+    for i in range(2, 6):
         g.select_identity(i)
         g._sync_pose()
         if not (not g.overlay.visible and not g.compare.visible and g.hero_art.self_modulate.a == 1.0):
@@ -108,7 +113,7 @@ func check() -> void:
             quit(1)
             return
     g.game.profile.settings.reducedMotion = true
-    g.select_identity(0)
+    g.select_identity(1 if cool else 0)
     await process_frame
     await process_frame
     if not (g.overlay.texture == g.poses[0] and g.hero_art.rotation == 0):
@@ -121,7 +126,7 @@ func check() -> void:
         push_error("Garage HD: empty fallback")
         quit(1)
         return
-    print("PASS Garage HD: four poses, original geometry, five exclusions, reduced motion, empty fallback")
+    print("PASS Garage HD: four poses, original geometry, four exclusions, reduced motion, empty fallback")
     quit()
 
 func geometry(g, index: int) -> void:

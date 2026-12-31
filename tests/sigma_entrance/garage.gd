@@ -7,18 +7,19 @@ class EntranceSheets extends "res://scripts/full_hero_atlases.gd":
     const PATH := "res://tests/sigma_entrance/atlas.bin"
     const SHA := "add10d2672678568d32ceedbfd01e60eb2ce9175bf667c7aef8bae32033f51cd"
 
-    func prepare_hd(file := PATH) -> bool:
-        if not FileAccess.file_exists(file) or FileAccess.get_sha256(file) != SHA:
+    func prepare_hd(file := PATH, hero := "sigma") -> bool:
+        var expected := "c878c12e75151e28a4bbbb6f5083ab6da8fd68f14d244a423ded69a78ffa0639" if hero == "cool-kid" else SHA
+        if not FileAccess.file_exists(file) or FileAccess.get_sha256(file) != expected:
             return false
         var image := Image.new()
         if image.load_png_from_buffer(FileAccess.get_file_as_bytes(file)) != OK or image.get_size() != Vector2i(3072, 3072):
             return false
-        var entry: Dictionary = manifest["the-sigma"]
+        var entry: Dictionary = manifest[slug(hero, "original")]
         entry.foot_pivot = [384, 720]
         entry.world_scale /= 4.0
         for slot in ORDER.size():
             entry.frames[ORDER[slot]].cell_rect = [slot % 4 * 768, floori(slot / 4.0) * 768, 768, 768]
-        cache[path("sigma", "original", "atlas")] = ImageTexture.create_from_image(image)
+        cache[path(hero, "original", "atlas")] = ImageTexture.create_from_image(image)
         return true
 
 var entrance_sheets: EntranceSheets
@@ -43,14 +44,15 @@ func _ready() -> void:
 func _entry_changed() -> void:
     var entrance = game.hero_entrance
     var stage = entrance.stage
-    controls.visible = entrance.running and stage.hero_id == "sigma" and stage.appearance == "original"
+    controls.visible = entrance.running and stage.hero_id in ["sigma", "cool-kid"] and stage.appearance == "original"
     if not controls.visible:
         stage.game = game
         entrance_sheets = null
         return
     controls.position = game.presentation.position + Vector2(8, 8)
     entrance_sheets = EntranceSheets.new()
-    if not entrance_sheets.prepare_hd():
+    var file := "res://tests/sigma_entrance/cool-atlas.bin" if stage.hero_id == "cool-kid" else EntranceSheets.PATH
+    if not entrance_sheets.prepare_hd(file, stage.hero_id):
         entrance_sheets = null
     _apply_art()
 

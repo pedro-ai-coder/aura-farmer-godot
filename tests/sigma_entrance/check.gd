@@ -1,5 +1,7 @@
 extends SceneTree
 
+var cool := "--cool" in OS.get_cmdline_user_args()
+
 const Maps = preload("res://scripts/solo_maps.gd")
 const Cast = preload("res://scripts/entrance_cast.gd")
 const Camera = preload("res://scripts/entrance_choreography.gd")
@@ -31,6 +33,9 @@ func click(button: Button):
 func verify():
     var g = load("res://tests/sigma_entrance/garage.tscn").instantiate()
     root.add_child(g)
+    if cool:
+        g.select_identity(1)
+        g._sync_pose()
     root.size = Vector2i(1920, 1080)
     var game = g.game
     game.presentation._window_changed()
@@ -38,7 +43,7 @@ func verify():
     var e = game.hero_entrance
     var stage = e.stage
     var original = game.art.hero_sheets
-    var base = original.manifest["the-sigma"].duplicate(true)
+    var base = original.manifest["cool-kid" if cool else "the-sigma"].duplicate(true)
     expect(g.overlay.visible and g.entrance_sheets == null, "Garage only at startup")
     expect(not g.EntranceSheets.new().prepare_hd("res://project.godot"), "reject wrong bytes")
     for arena in Maps.NAMES:
@@ -58,8 +63,9 @@ func verify():
                 return
             await process_frame
             await process_frame
-            var entry = hd.manifest["the-sigma"]
-            expect(stage.game.art.hero_sheets == hd and hd.texture("sigma","original","atlas").get_size() == Vector2(3072,3072), "HD source")
+            expect(stage.hero_id == ("cool-kid" if cool else "sigma"), "selected hero")
+            var entry = hd.manifest["cool-kid" if cool else "the-sigma"]
+            expect(stage.game.art.hero_sheets == hd and hd.texture("cool-kid" if cool else "sigma","original","atlas").get_size() == Vector2(3072,3072), "HD source")
             expect(entry.foot_pivot == [384,720] and entry.world_scale * 4 == base.world_scale and Vector2(base.foot_pivot[0],base.foot_pivot[1]) == Vector2(96,180), "pivot and scale")
             var native := Rect2(-96,-180,192,192)
             var scaled := Rect2(-384,-720,768,768)
@@ -77,7 +83,7 @@ func verify():
                 e._sync()
                 var frame := Camera.sample(t, e.get_viewport_rect().size, e.spawn, lane, game.touch_device, reduced)
                 expect(stage.frame == frame and stage.scale == Vector2.ONE * frame.zoom, "camera")
-                Cast.draw(self, stage, frame.feet, (-lane).angle(), "sigma", "original", frame.shot, t, reduced)
+                Cast.draw(self, stage, frame.feet, (-lane).angle(), "cool-kid" if cool else "sigma", "original", frame.shot, t, reduced)
             expect(seen.keys() == ([36,53,32] if reduced else order), "timeline")
             print(arena, " reduced=", reduced, " frames=", seen.keys())
             click(g.switch_art)
@@ -90,7 +96,7 @@ func verify():
             e.set_process(false)
             expect(stage.game.art.hero_sheets == hd and e.age == 0, "Replay B")
             expect(before == [game.rng.state, game.run_time, game.run_id, game.profile], "state")
-            expect(game.art.hero_sheets == original and original.manifest["the-sigma"] == base, "ordinary sheets")
+            expect(game.art.hero_sheets == original and original.manifest["cool-kid" if cool else "the-sigma"] == base, "ordinary sheets")
             g.entrance_sheets = null
             g._apply_art()
             expect(stage.game == game and g.switch_art.disabled, "unavailable fallback")
@@ -98,7 +104,7 @@ func verify():
             expect(game.mode == "playing" and stage.game == game and g.entrance_sheets == null, "cleanup")
             game._return_to_menu()
             g._process(0)
-    for slot in range(1,6):
+    for slot in range(2,6):
         g.select_identity(slot)
         g.start_selected()
         game.set_process(false)
