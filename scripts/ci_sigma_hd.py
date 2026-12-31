@@ -10,8 +10,8 @@ import sys
 import tempfile
 
 BASE = "255f35bd2d86d29522358423aac971558599056c"
-PARENT = "9ed73f6a6c5c33483e89b2f9e79ad90040e5d543"
-NORMALIZED = "c25ca06043ab024246201714e94a6ad6ee9886a4"
+PARENT = "3f84e76051792d75795f4deafc47aa8e7511f006"
+NORMALIZED = "6c196c1dde5ffff4001b45b8c2fed287058512aa"
 HISTORICAL = "aabcab9a44637390c16ccc2f632073dd6dde0c0c71011a1bc0e23d371715567c"
 CONTROL = "62514987be9b01eba1cc49293a8dc3ad7ecad64896f6fb035b44059e031d4c32"
 TRACE = "res://tests/frame_pacing/state_trace.gd"
@@ -37,7 +37,7 @@ def guard(pr):
     repo = "pedro-ai-coder/aura-farmer-godot"
     head = pr["head"]["sha"]
     require(pr["head"]["repo"]["full_name"] == pr["base"]["repo"]["full_name"] == repo
-            and pr["head"]["ref"] == "cpk/qa/cool-kid-hd-001"
+            and pr["head"]["ref"] == "cpk/qa/roster-hd-001"
             and pr["base"]["ref"] == "main" and pr["base"]["sha"] == BASE
             and os.environ["GITHUB_SHA"] == git("rev-parse", "HEAD")
             and git("show", "-s", "--format=%P", "HEAD") == f"{BASE} {head}"
@@ -120,9 +120,10 @@ def inside(role, host_net):
             for name in ("project.godot", "export_presets.cfg"):
                 shutil.copyfile(name, Path(tmp) / name)
             run("timeout", "-k", "5", "60", "python3", "tests/sigma_hd/package.py", "stage", tmp)
-        for flags in ([], ["--", "--cool"]):
+        for slot in range(6):
+            flags = ["--", str(slot)]
             log = run("timeout", "-k", "5", "90", *GODOT, "--script", "res://tests/sigma_hd/check.gd", *flags)
-            require("PASS Garage HD: four poses, original geometry, four exclusions, reduced motion, empty fallback"
+            require("PASS Garage HD: four poses, original geometry, identity release, reduced motion, empty fallback"
                     in log.splitlines(), "Garage check did not finish")
             log = run("timeout", "-k", "5", "90", *GODOT, "--script", "res://tests/sigma_entrance/check.gd", *flags)
             require("Entrance checks failed: false" in log.splitlines(), "Entrance check did not finish")
