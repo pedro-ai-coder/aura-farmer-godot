@@ -17,8 +17,8 @@ func usable(g, e) -> bool:
 func verify():
     var g = load("res://tests/sigma_entrance/garage.tscn").instantiate()
     root.add_child(g)
-    if cool:
-        g.select_identity(1)
+    if selected:
+        g.select_identity(selected)
         g._sync_pose()
     var game = g.game
     root.size = Vector2i(390, 844)
@@ -37,14 +37,14 @@ func verify():
         quit(1)
         return
     var sheet: WeakRef = weakref(g.entrance_sheets)
-    var atlas: WeakRef = weakref(g.entrance_sheets.texture("cool-kid" if cool else "sigma","original","atlas"))
+    var atlas: WeakRef = weakref(g.entrance_sheets.texture(hero,appearance,"atlas"))
     click(g.switch_art)
     root.size = Vector2i(320, 640)
     game.presentation._window_changed()
     await process_frame
     e._sync()
     await process_frame
-    if not is_same(e.stage.game, game) or not usable(g, e):
+    if sheet.get_ref() != null or atlas.get_ref() != null or not is_same(e.stage.game, game) or not usable(g, e):
         push_error("Narrow original or resized hitboxes")
         quit(1)
         return
@@ -57,6 +57,8 @@ func verify():
         return
     click(g.switch_art)
     await process_frame
+    sheet = weakref(g.entrance_sheets)
+    atlas = weakref(g.entrance_sheets.texture(hero,appearance,"atlas"))
     if not usable(g, e) or not is_same(e.stage.game.art.hero_sheets, sheet.get_ref()):
         push_error("HD restore")
         quit(1)
@@ -91,7 +93,7 @@ func released(g, sheet: WeakRef, atlas: WeakRef):
         push_error("Live HD exit or retained reference")
         quit(1)
         return
-    if g.EntranceSheets.new().prepare_hd("res://project.godot"):
+    if g.EntranceSheets.new().prepare_hd("res://project.godot", g.HD[Sheets.slug(hero, appearance)].hashes.atlas, hero, appearance):
         push_error("Wrong source accepted")
         quit(1)
         return

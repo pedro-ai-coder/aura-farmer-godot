@@ -1,6 +1,9 @@
 extends SceneTree
 
-var cool := "--cool" in OS.get_cmdline_user_args()
+var selected := int(OS.get_cmdline_user_args()[0]) if OS.get_cmdline_user_args().size() else 0
+var hero: String = ["sigma","cool-kid","alpha","sigma","cool-kid","alpha"][selected]
+var appearance: String = "female" if selected >= 3 else "original"
+
 
 const Maps = preload("res://scripts/solo_maps.gd")
 const Cast = preload("res://scripts/entrance_cast.gd")
@@ -33,8 +36,8 @@ func click(button: Button):
 func verify():
     var g = load("res://tests/sigma_entrance/garage.tscn").instantiate()
     root.add_child(g)
-    if cool:
-        g.select_identity(1)
+    if selected:
+        g.select_identity(selected)
         g._sync_pose()
     root.size = Vector2i(1920, 1080)
     var game = g.game
@@ -43,12 +46,13 @@ func verify():
     var e = game.hero_entrance
     var stage = e.stage
     var original = game.art.hero_sheets
-    var base = original.manifest["cool-kid" if cool else "the-sigma"].duplicate(true)
+    var base = original.manifest[Sheets.slug(hero, appearance)].duplicate(true)
     expect(g.overlay.visible and g.entrance_sheets == null, "Garage only at startup")
-    expect(not g.EntranceSheets.new().prepare_hd("res://project.godot"), "reject wrong bytes")
+    expect(not g.EntranceSheets.new().prepare_hd("res://project.godot", g.HD[Sheets.slug(hero, appearance)].hashes.atlas, hero, appearance), "reject wrong bytes")
     for arena in Maps.NAMES:
         for reduced in [false, true]:
             g.play_button.pressed.emit()
+            expect(g.poses.is_empty() and g.overlay.texture == null, "Garage released")
             game.set_process(false)
             game.map_select._select(arena)
             game.profile.settings.reducedMotion = reduced
@@ -63,9 +67,9 @@ func verify():
                 return
             await process_frame
             await process_frame
-            expect(stage.hero_id == ("cool-kid" if cool else "sigma"), "selected hero")
-            var entry = hd.manifest["cool-kid" if cool else "the-sigma"]
-            expect(stage.game.art.hero_sheets == hd and hd.texture("cool-kid" if cool else "sigma","original","atlas").get_size() == Vector2(3072,3072), "HD source")
+            expect(stage.hero_id == hero and stage.appearance == appearance, "selected hero")
+            var entry = hd.manifest[Sheets.slug(hero, appearance)]
+            expect(stage.game.art.hero_sheets == hd and hd.texture(hero,appearance,"atlas").get_size() == Vector2(3072,3072), "HD source")
             expect(entry.foot_pivot == [384,720] and entry.world_scale * 4 == base.world_scale and Vector2(base.foot_pivot[0],base.foot_pivot[1]) == Vector2(96,180), "pivot and scale")
             var native := Rect2(-96,-180,192,192)
             var scaled := Rect2(-384,-720,768,768)
@@ -83,7 +87,7 @@ func verify():
                 e._sync()
                 var frame := Camera.sample(t, e.get_viewport_rect().size, e.spawn, lane, game.touch_device, reduced)
                 expect(stage.frame == frame and stage.scale == Vector2.ONE * frame.zoom, "camera")
-                Cast.draw(self, stage, frame.feet, (-lane).angle(), "cool-kid" if cool else "sigma", "original", frame.shot, t, reduced)
+                Cast.draw(self, stage, frame.feet, (-lane).angle(), hero, appearance, frame.shot, t, reduced)
             expect(seen.keys() == ([36,53,32] if reduced else order), "timeline")
             print(arena, " reduced=", reduced, " frames=", seen.keys())
             click(g.switch_art)
@@ -91,28 +95,21 @@ func verify():
             click(g.replay)
             e.set_process(false)
             expect(e.age == 0 and stage.game == game and stage.arena == arena, "Replay A")
+            hd = null
             click(g.switch_art)
+            hd = g.entrance_sheets
             click(g.replay)
             e.set_process(false)
             expect(stage.game.art.hero_sheets == hd and e.age == 0, "Replay B")
             expect(before == [game.rng.state, game.run_time, game.run_id, game.profile], "state")
-            expect(game.art.hero_sheets == original and original.manifest["cool-kid" if cool else "the-sigma"] == base, "ordinary sheets")
+            expect(game.art.hero_sheets == original and original.manifest[Sheets.slug(hero, appearance)] == base, "ordinary sheets")
             g.entrance_sheets = null
             g._apply_art()
             expect(stage.game == game and g.switch_art.disabled, "unavailable fallback")
+            expect(not g.EntranceSheets.new().prepare_hd("res://missing.bin", g.HD[Sheets.slug(hero, appearance)].hashes.atlas, hero, appearance), "missing fallback")
             e.complete()
             expect(game.mode == "playing" and stage.game == game and g.entrance_sheets == null, "cleanup")
             game._return_to_menu()
             g._process(0)
-    for slot in range(2,6):
-        g.select_identity(slot)
-        g.start_selected()
-        game.set_process(false)
-        game.map_select._select(Maps.RUIN_ALLEY)
-        game.map_select._start_run()
-        expect(e.running and stage.game == game and not g.controls.visible and g.entrance_sheets == null, "other identity")
-        e.complete()
-        game._return_to_menu()
-        g._process(0)
     print("Entrance checks failed: ", failed)
     quit(1 if failed else 0)
