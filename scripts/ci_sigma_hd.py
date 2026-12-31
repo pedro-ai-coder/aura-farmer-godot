@@ -10,8 +10,8 @@ import sys
 import tempfile
 
 BASE = "255f35bd2d86d29522358423aac971558599056c"
-PARENT = "a3e00ed9349cede33343d253af8c1f06e9d890b7"
-NORMALIZED = "e448d2c0d073af629e57cd09fccb131dfe9ecdc3"
+PARENT = "9deb8946e12d3f3c0b4402bbcc016a60b3406b4f"
+NORMALIZED = "c9ee5529352e6fa16abda38fefbe96dd3bd29ae1"
 HISTORICAL = "aabcab9a44637390c16ccc2f632073dd6dde0c0c71011a1bc0e23d371715567c"
 CONTROL = "62514987be9b01eba1cc49293a8dc3ad7ecad64896f6fb035b44059e031d4c32"
 TRACE = "res://tests/frame_pacing/state_trace.gd"
@@ -37,24 +37,23 @@ def guard(pr):
     repo = "pedro-ai-coder/aura-farmer-godot"
     head = pr["head"]["sha"]
     require(pr["head"]["repo"]["full_name"] == pr["base"]["repo"]["full_name"] == repo
-            and pr["head"]["ref"] == "cpk/qa/sigma-hd-001"
+            and pr["head"]["ref"] == "cpk/qa/sigma-entrance-001"
             and pr["base"]["ref"] == "main" and pr["base"]["sha"] == BASE
             and os.environ["GITHUB_SHA"] == git("rev-parse", "HEAD")
             and git("show", "-s", "--format=%P", "HEAD") == f"{BASE} {head}"
             and git("rev-parse", "HEAD^{tree}") == git("rev-parse", head + "^{tree}")
             and git("show", "-s", "--format=%P", head) == PARENT
             and not git("status", "--porcelain"), "Unexpected PR, merge or checkout")
-    ci = ["scripts/ci_sigma_hd.py", "tests/sigma_hd/check.gd",
-          "tests/sigma_hd/garage.gd", "tests/sigma_hd/package.py"]
+    ci = [".github/workflows/godot-ci.yml", "scripts/ci_sigma_hd.py"]
     require(git("diff", "--no-renames", "--name-status", PARENT, head).splitlines()
             == ["M\t" + name for name in ci]
             and all(git("ls-tree", head, name).startswith("100644 blob ") for name in ci),
             "CI successor scope changed")
-    # Restore only the runner to its published parent in a private index. Never touch the checkout.
+    # Restore both CI paths to the pinned packaging parent in a private index. Never touch the checkout.
     with tempfile.TemporaryDirectory() as tmp:
         env = dict(os.environ, GIT_INDEX_FILE=str(Path(tmp) / "index"))
         subprocess.run(["git", "read-tree", "HEAD"], env=env, check=True)
-        subprocess.run(["git", "restore", "--staged", "--source", PARENT, "--", ci[0]],
+        subprocess.run(["git", "restore", "--staged", "--source", PARENT, "--", *ci],
                        env=env, check=True)
         tree = subprocess.check_output(["git", "write-tree"], env=env, text=True).strip()
         require(tree == NORMALIZED, "Combined source tree changed")
@@ -124,6 +123,11 @@ def inside(role, host_net):
         log = run("timeout", "-k", "5", "90", *GODOT, "--script", "res://tests/sigma_hd/check.gd")
         require("PASS Garage HD: four poses, original geometry, five exclusions, reduced motion, empty fallback"
                 in log.splitlines(), "Garage check did not finish")
+        log = run("timeout", "-k", "5", "90", *GODOT, "--script", "res://tests/sigma_entrance/check.gd")
+        require("Entrance checks failed: false" in log.splitlines(), "Entrance check did not finish")
+        log = run("timeout", "-k", "5", "90", *GODOT, "--script", "res://tests/sigma_entrance/narrow.gd")
+        require("PASS narrow A/B, Replay, overlap rejection, Skip and HD reference release"
+                in log.splitlines(), "Narrow entrance check did not finish")
         return
     if role == "base":
         run(*GODOT, "--script", TRACE, "--", "--record", "/out/control.json")
