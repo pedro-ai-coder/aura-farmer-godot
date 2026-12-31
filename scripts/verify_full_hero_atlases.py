@@ -5,7 +5,26 @@ ROOT=Path(__file__).resolve().parents[1]
 PACK=ROOT/'assets/production/heroes/full-atlases-v2'
 HEROES={'the-sigma':'sigma','cool-kid':'cool-kid','pixel-vixen':'sigma','byte-baddie':'cool-kid','alpha-chad':'alpha','block-queen':'alpha'}
 
-def verify(pack_path=None):
+def verify_hd():
+    root = PACK.parent / "hd-v1"
+    manifest = root / "manifest.json"
+    assert hashlib.sha256(manifest.read_bytes()).hexdigest() == "02caa0557b33868c51e8bffdd091f4a6f69c5a17408ae1da7e80a3952982f4ae"
+    roster = json.loads(manifest.read_text())
+    assert roster.keys() == HEROES.keys()
+    files = {manifest}
+    for slug, entry in roster.items():
+        assert set(entry["hashes"]) == {"idle", "anticipation", "recovery", "front", "atlas"}
+        for name, digest in entry["hashes"].items():
+            path = root / f"{slug}-{name}.bin"
+            raw = path.read_bytes()
+            assert hashlib.sha256(raw).hexdigest() == digest, path
+            expected = [3072,3072] if name == "atlas" else entry["extent"]
+            assert list(struct.unpack_from(">II", raw, 16)) == expected, path
+            files.add(path)
+    return {path.relative_to(ROOT).as_posix() for path in files}
+
+def verify(pack_path=None, preset="Web"):
+    hd_files = verify_hd()
     data=json.loads((PACK/'manifest.json').read_text(encoding='utf-8'))
     assert {s:d['kit_id'] for s,d in data['heroes'].items()}==HEROES
     assert data['format']['frame_count']==64
@@ -27,8 +46,11 @@ def verify(pack_path=None):
         from check_icon_pack import directory
         paths=directory(Path(pack_path).read_bytes());prefix=PACK.relative_to(ROOT).as_posix()+'/'
         assert prefix+'manifest.json' in paths
+        packed = {p for p in paths if p.startswith("assets/production/heroes/hd-v1/")}
+        if preset == "Web" or packed:
+            assert packed == hd_files, "Incomplete HD roster"
         for slug in HEROES:assert prefix+slug+'/atlas.png.import' in paths
         assert not any(p.startswith('source/hero-atlases-v2/') for p in paths)
     print('Full atlas files: six RGBA sheets, 384 individually drawn cells, hashes/rectangles registered. Gameplay tests remain creator-owned.')
 
-if __name__=='__main__':verify(sys.argv[1] if len(sys.argv)>1 else None)
+if __name__=='__main__':verify(*sys.argv[1:])
