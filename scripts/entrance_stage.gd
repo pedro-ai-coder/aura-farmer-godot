@@ -9,6 +9,8 @@ const ARENAS := {
     Maps.MSG_FACTORY: {"lane": Vector2(-57, 200), "accent": Color("ffb865"), "trim": Color("d9fa64")},
 }
 
+const HD = preload("res://scripts/hero_hd.gd")
+var hd: HD
 var game
 var arena: StringName
 var hero_id: String
@@ -17,6 +19,16 @@ var age := 0.0
 var reduced := false
 var frame: Dictionary
 var entrance_mix := 1.0
+
+func _ready() -> void:
+    visibility_changed.connect(_sync_art)
+
+func _sync_art() -> void:
+    hd = null
+    if is_visible_in_tree() and not hero_id.is_empty():
+        var sheets := HD.new()
+        if sheets.prepare_hd(hero_id, appearance):
+            hd = sheets
 
 func _draw() -> void:
     if frame.is_empty():
@@ -41,7 +53,7 @@ func _draw() -> void:
         for point: Vector2 in game.COVERS:
             if point.y <= anchor.y: _alley_cover(point)
     draw_texture_rect(Factory.contact_shadow, Rect2(anchor - Vector2(23, 12), Vector2(46, 24)), false)
-    Cast.draw(game.art.hero_sheets, self, anchor, (-Vector2(ARENAS[arena].lane)).angle(),
+    Cast.draw(hd if hd != null else game.art.hero_sheets, self, anchor, (-Vector2(ARENAS[arena].lane)).angle(),
         hero_id, appearance, frame.shot, age, reduced)
     if factory:
         for cover: Dictionary in Maps.FactoryGeometry.COVERS:

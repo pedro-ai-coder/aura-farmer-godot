@@ -10,7 +10,16 @@ var home:=Rect2()
 var age:=0.0
 var entry_offset:=0.0
 var low_motion:=false
-var enabled:=true
+const HD=preload("res://scripts/hero_hd.gd")
+var overlay: TextureRect
+var poses: Array[ImageTexture]=[]
+var enabled:=true:
+    set(value):
+        enabled=value
+        if not enabled and overlay!=null:
+            overlay.texture=null
+            poses.clear()
+            target.self_modulate.a=1.0
 var transition: Tween
 var current_frame: int=-1
 var identity: String=""
@@ -18,7 +27,10 @@ const POSES=[4,8,10,0] # Idle, anticipation, recovery, front stance.
 
 func configure(view: TextureRect,hero_id: String,appearance: String,reduced: bool) -> void:
     target=view;low_motion=reduced
-    identity=Atlases.slug(hero_id,appearance)
+    var selected:=Atlases.slug(hero_id,appearance)
+    if selected!=identity:
+        poses.clear()
+    identity=selected
     if not cache.has(identity):
         var entry: Dictionary=library.manifest[identity]
         var atlas: Texture2D=library.texture(hero_id,appearance,"atlas")
@@ -39,8 +51,24 @@ func configure(view: TextureRect,hero_id: String,appearance: String,reduced: boo
         cache[identity]=result
     frames.assign(cache[identity]);age=0.0;current_frame=-1
     target.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+    # Keep the original logical texture for framing and ground calculations.
+    if overlay==null:
+        overlay=TextureRect.new()
+        overlay.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+        overlay.stretch_mode=target.stretch_mode
+        overlay.mouse_filter=Control.MOUSE_FILTER_IGNORE
+        target.add_child(overlay)
+        target.resized.connect(_fit_overlay)
+        _fit_overlay()
+    if enabled and poses.is_empty():
+        overlay.texture=null
+        poses=HD.load_art(identity,["idle","anticipation","recovery","front"],Vector2i(frames[0].get_size()*4))
+    target.self_modulate.a=1.0 if poses.is_empty() else 0.0
     _show_frame(0 if low_motion else 1)
     enter()
+
+func _fit_overlay() -> void:
+    overlay.size=target.size
 
 func set_home(rect: Rect2) -> void:
     home=rect
@@ -57,6 +85,7 @@ func enter() -> void:
 func _show_frame(index: int) -> void:
     if index==current_frame or frames.is_empty():return
     current_frame=index;target.texture=frames[index]
+    overlay.texture=null if poses.is_empty() else poses[index]
 
 func _process(delta: float) -> void:
     if not enabled or target==null or not target.is_visible_in_tree():return
