@@ -34,12 +34,13 @@ func start_run(index: int) -> void:
     if not lab.is_empty():
         _configure_lab()
     recorder.start(self,{})
+    recorder.run_started(self)
 
 func _configure_lab() -> void:
     var setup: Dictionary = lab.shared.duplicate()
     setup[hero.starter] = lab.signature
     weapons.clear()
-    for id in setup:
+    for id in [hero.starter]+lab.shared.keys():
         var w := {"id":id,"timer":0.0,"level":3,"rarity":"common"}
         if setup[id] and Deck.BRANCHES.has(id): w.branch = setup[id]
         weapons.append(w)
@@ -134,6 +135,8 @@ func _remix_text() -> void:
         for i in selection.size():
             var c := selection[i]
             var parts: Dictionary = presentation.card_parts[i]
+            parts.meta.text = "EVOLUTION" if evo else "REMIX"
+            parts.category.text = c.type.to_upper()+"  /  R"+str(c.level)
             if c.type=="branch": parts.name.text = c.label
             if c.info!="": parts.body.text = c.info
             parts.comparison.text = c.id.replace("-"," ").capitalize() if evo else "Rank %d" % c.level
@@ -176,6 +179,7 @@ func _fire_weapons(dt: float) -> void:
         var reach := 115.0 if id=="keyboard-warrior" else float(cfg.range)
         var r3: bool = w.level>=3
         var branch: int = w.get("branch",0)
+        if r3 and id in ["personal-space","ban-hammer"]: reach += 30
         var closest := _nearest_target(reach)
         if closest.is_empty():
             w.timer = 0.1
@@ -184,6 +188,9 @@ func _fire_weapons(dt: float) -> void:
         weapon_activations[id] = count
         w.timer = float(cfg.interval)*(0.9 if w.level==4 else 1.0)
         var power: float = _base_power()*float(cfg.power)*[1.0,1.0,1.25,1.25,1.5][w.level]
+        if hero_state.get("certified",false):
+            power *= 1.20
+            hero_state.certified = false
         var facing := _aim_direction(closest)
         if id in ["no-cap","ratio-blaster"]:
             _projectile(id,branch,r3,closest,facing,power,reach)
@@ -191,13 +198,33 @@ func _fire_weapons(dt: float) -> void:
             var center: Vector2 = closest.pos if id=="brainrot-feed" else player_pos
             var radius := 100.0 if id=="brainrot-feed" else reach
             var arc := float({"keyboard-warrior":135 if r3 else 100,"ban-hammer":120,"touch-grass":180,"chad-hands":90,"cope-shield":100}.get(id,360))
+            if id=="brainrot-feed":
+                if r3: radius += 25
+                if branch==2:
+                    radius *= 0.65
+                    power *= 1.8
+            if id=="touch-grass" and branch==1 and count%2==0: arc = 360
+            if id=="personal-space" and branch==2 or id=="ban-hammer" and branch==2:
+                w.timer *= 1.25
+                power *= 1.45
+            if id=="chad-hands" and branch==2: w.timer *= 0.68
+            var meme := _passive_level("big-meme")
+            radius *= 1.0+0.12*meme
+            power *= 1.0-0.05*meme
             var delay := 0.45 if id=="brainrot-feed" else (0.30 if id=="ban-hammer" else 0.0)
             var activation := {"hit":false,"chad_counted":false,"slam":false,"id":id+":"+str(count),"weapon":id,"branch":branch}
             if id=="cope-shield" and branch==2:
                 power += float(banks.get(id,0))
                 banks[id] = 0
             var paired := id in ["keyboard-warrior","chad-hands"]
-            _queue_weapon_area(id,center,facing,radius,arc,power*(0.5 if paired else 1.0),delay,activation,{"weapon_power":1.5 if r3 else 1.0,"shield_legend":id=="cope-shield" and branch==1})
+            _queue_weapon_area(id,center,facing,radius,arc,power*(0.5 if paired else 1.0),delay,activation,{"enhanced_grass":r3,"weapon_power":1.5 if r3 else 1.0,"shield_legend":id=="cope-shield" and branch==1})
+            if id=="brainrot-feed" and branch==1:
+                for side in [-1,1]:
+                    _queue_weapon_area(id,center+facing.orthogonal()*side*50, facing,radius*0.7,360,power*0.55,0.75+side*0.1,{},{"primary":false})
+            if id=="ban-hammer" and branch==1:
+                _queue_weapon_area(id,center,facing,240,360,power*0.7,0.8,{},{"primary":false,"shape":"line"})
+            if id=="touch-grass" and branch==2:
+                passive_timers.trail_until = run_time+1.2
             if paired:
                 _queue_weapon_area(id,center,facing,radius,arc,power*0.5,0.12 if id=="keyboard-warrior" else 0.18,activation,{"second":true})
             if id=="keyboard-warrior" and branch==1 and count%3==0:
@@ -209,7 +236,10 @@ func _fire_weapons(dt: float) -> void:
 
 func _projectile(id: String, branch: int, r3: bool, closest: Dictionary, facing: Vector2, power: float, reach: float) -> void:
     var cap := id=="no-cap"
-    _queue_player_shot(id,facing,power,reach,(6 if r3 else 4) if cap else 1)
+    directional_hits += 1
+    var streak := _passive_level("no-cap-streak") if directional_hits%5==0 else 0
+    var pierce := ((6 if r3 else 4) if cap else 1)+streak+int(hero.id=="sigma" and flex_time>0)
+    _queue_player_shot(id,facing,power*(1+0.2*streak),reach,pierce)
     var shot: Dictionary = player_shots.back()
     if cap:
         if r3: shot.radius += 6
@@ -241,7 +271,26 @@ func _step_player_shots(dt: float) -> void:
     super(dt)
 
 func _weapon_hit(enemy: Dictionary, damage: float, primary: bool, activation: Dictionary) -> void:
+    var id: String = activation.get("weapon","")
+    var branch: int = activation.get("branch",0)
+    if id=="trail": _slow(enemy)
+    if primary and branch==2:
+        if id=="ban-hammer": _stagger_enemy(enemy,15)
+        if id=="personal-space" and not SoloEnemyRulesScript.DATA[enemy.kind].boss:
+            enemy.pos = SoloWorldRulesScript.move(enemy.pos,player_pos.direction_to(enemy.pos)*65,enemy.radius,map_geometry)
     if primary and not activation.get("boosted",false):
+        if id=="personal-space" and branch==1: _grant_weapon_shield("perimeter",max_hp*0.04,2)
+        damage += float(banks.get("big-chad",0))
+        banks["big-chad"] = 0
+        if passive_timers.get("viral_hits",0)>0:
+            damage *= 1+0.25*_passive_level("aura-viral")
+            passive_timers.viral_hits -= 1
+        if passive_timers.get("travel",0)>=300:
+            passive_timers.travel = 0
+            _slow(enemy)
+        if cook_stacks==5 and run_time<cook_expires and player_pos.distance_to(enemy.pos)<=175:
+            damage += _base_power()*_passive_level("let-him-cook")
+            cook_stacks = 0
         activation.boosted = true
         if activation.get("weapon")=="keyboard-warrior" and activation.branch==2:
             combo = combo+1 if combo_target==enemy.id else 1
@@ -249,4 +298,71 @@ func _weapon_hit(enemy: Dictionary, damage: float, primary: bool, activation: Di
             if combo>=3:
                 combo = 0
                 damage += _base_power()
+    var before := aura
     super(enemy,damage,primary,activation)
+    if not primary: aura = before
+
+func _qualify_chad_activation(area: Dictionary) -> void:
+    var active: Dictionary = area.activation
+    if area.id!="chad-hands" or active.chad_counted: return
+    super(area)
+    if not active.slam: return
+    for other in weapon_areas:
+        if other.activation==active and other.get("second",false):
+            if Deck.rank(weapons,area.id)>=3: other.radius += 35
+            other.damage *= [1.0,2.0,0.7][active.branch]
+
+func _slow(enemy: Dictionary) -> void:
+    enemy.slow = maxf(enemy.get("slow",0.0),0.25)
+    enemy.slow_until = maxf(enemy.get("slow_until",0.0),run_time+1.5)
+
+func _move_player(dt: float) -> void:
+    var from := player_pos
+    super(dt)
+    if _passive_level("caught-4k"):
+        passive_timers.travel = minf(300,passive_timers.get("travel",0)+from.distance_to(player_pos))
+
+func _use_flex() -> void:
+    var before: int = run_metrics.flexes
+    super()
+    if run_metrics.flexes>before and _passive_level("aura-viral"): passive_timers.viral_hits = 3
+
+func _heal_player(amount: float, feedback_source: String="") -> void:
+    if feedback_source=="": amount *= 1.0+0.08*_passive_level("built-different")
+    super(amount,feedback_source)
+
+var resolving_primary := false
+var distant := false
+
+func _passive_level(id: String) -> int:
+    if resolving_primary and (id=="homie-check" or (id=="let-him-cook" and distant)): return 0
+    return super(id)
+
+func _primary_activation(target: Vector2) -> void:
+    distant = player_pos.distance_to(target)>175
+    resolving_primary = true
+    super(target)
+    resolving_primary = false
+    var sustain := _passive_level("homie-check")
+    if not distant and sustain and hp<max_hp and run_time>=passive_timers.get("homie_ready",0):
+        passive_timers.homie_ready = run_time+4
+        _heal_player(max_hp*(0.02+0.01*sustain),"homie-check")
+
+func _tick_passives(dt: float) -> void:
+    super(dt)
+    if run_time<passive_timers.get("trail_until",0) and run_time>=passive_timers.get("patch",0):
+        passive_timers.patch = run_time+0.3
+        _queue_weapon_area("touch-grass",player_pos,Vector2.RIGHT,65,360,_base_power()*0.1,0,{"weapon":"trail"},{"primary":false,"end":run_time+1.0})
+    if run_time<passive_timers.get("wifi_until",0) and run_time>=passive_timers.get("wifi_fire",0) and player_pos.distance_to(passive_timers.wifi_center)<=160:
+        var enemy := _nearest_target(350)
+        if not enemy.is_empty():
+            passive_timers.wifi_fire = run_time+0.8
+            _queue_player_shot("ratio-blaster",_aim_direction(enemy),_base_power()*0.4*_passive_level("w-wifi"),350,1,false)
+
+func _grant_weapon_shield(source: String, raw_amount: float, duration: float) -> void:
+    if source in ["cope-shield","unbothered"]:
+        var key := "pulse_"+source
+        var pulse: int = weapon_activations.get("cope-shield",0)
+        if passive_timers.get(key,-1)==pulse: return
+        passive_timers[key] = pulse
+    super(source,raw_amount,duration)
