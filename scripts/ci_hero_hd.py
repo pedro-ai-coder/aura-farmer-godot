@@ -15,8 +15,8 @@ NORMALIZED = "e0f653526a354cb5f0419b3c1aacbaf7d9f2bb76"
 REMIX = os.environ.get("GITHUB_HEAD_REF") == "experiment/signature-remix"
 if REMIX:
     BASE = "201d18b3dd44df94a8b63d5d3ab2c05cc7011312"
-    PARENT = "50d46c0a6250e43718f57d398a9b38e5ba1435e7"
-    NORMALIZED = "d4601efdfa8dbc85f7e6550a2dddf47db1e9eda0"
+    PARENT = "2345b79de7a2a1edfd8df19cf6b0aaeea54683ce"
+    NORMALIZED = "eb057af75cc72beb7f4b798deb4e8c013cace7cf"
 HISTORICAL = "aabcab9a44637390c16ccc2f632073dd6dde0c0c71011a1bc0e23d371715567c"
 CONTROL = "62514987be9b01eba1cc49293a8dc3ad7ecad64896f6fb035b44059e031d4c32"
 TRACE = "res://tests/frame_pacing/state_trace.gd"
@@ -50,15 +50,17 @@ def guard(pr):
             and git("show", "-s", "--format=%P", head) == PARENT
             and not git("status", "--porcelain"), "Unexpected PR, merge or checkout")
     ci = [".github/workflows/godot-ci.yml", "scripts/ci_hero_hd.py"]
+    if REMIX:
+        ci = ["scripts/ci_hero_hd.py", "tests/check_ordinary_enemy_pack.gd"]
     require(git("diff", "--no-renames", "--name-status", PARENT, head).splitlines()
             == ["M\t" + ci[0], ("M" if REMIX else "A") + "\t" + ci[1]]
             and all(git("ls-tree", head, name).startswith("100644 blob ") for name in ci),
             "CI successor scope changed")
-    # Restore both CI paths to the reviewed runtime parent in a private index. Never touch the checkout.
+    # Keep the exact verifier in the pinned tree. Normalize only the self-referencing runner.
     with tempfile.TemporaryDirectory() as tmp:
         env = dict(os.environ, GIT_INDEX_FILE=str(Path(tmp) / "index"))
         subprocess.run(["git", "read-tree", "HEAD"], env=env, check=True)
-        subprocess.run(["git", "restore", "--staged", "--source", PARENT, "--", *ci],
+        subprocess.run(["git", "restore", "--staged", "--source", PARENT, "--", *(ci[:1] if REMIX else ci)],
                        env=env, check=True)
         tree = subprocess.check_output(["git", "write-tree"], env=env, text=True).strip()
         require(tree == NORMALIZED, "Combined source tree changed")
