@@ -24,6 +24,9 @@ func qa_context() -> Dictionary:
 func start_run(index: int) -> void:
     deck = Deck.new()
     banks.clear()
+    boss_read = ""
+    exposure.clear()
+    boss_damage = 0
     result.clear()
     combo_target = -1
     combo = 0
@@ -145,9 +148,9 @@ func _remix_text() -> void:
         presentation.subtitle.text = "REMIX  /  3 weapons • 4 passives • %d/2 evolved" % deck.spent
         if presentation.equipment_slots.size()>=8:
             presentation.equipment_slots[7].panel.hide()
-    if not lab.is_empty() and no_u_qa_label!=null:
-        no_u_qa_label.visible = mode=="playing"
-        no_u_qa_label.text = "COMBAT LAB • CONTROLLED"
+    if no_u_qa_label!=null:
+        no_u_qa_label.visible = mode=="playing" and (lab.size()>0 or boss_read!="")
+        no_u_qa_label.text = ("LAB • CONTROLLED   " if lab.size()>0 else "")+boss_read
     if mode in ["won","lost"]:
         presentation.subtitle.text = ("REMIX" if lab.is_empty() else "LAB")+" • Session only • %d drafts • %d evolutions" % [deck.drafts,deck.spent]
 
@@ -164,7 +167,11 @@ func _deal_damage_to_player(amount: float, source: Dictionary = {}, contact: boo
     var previous := {}
     for id in ["cope-shield","big-chad"]:
         previous[id] = weapon_shields.get(id,{}).get("remaining",0.0)
+    var health := hp
     super(amount,source,contact,hazard)
+    if hp<health:
+        var cause: String = source.get("kind","environment")
+        exposure[cause] = exposure.get(cause,0.0)+health-hp
     for id in previous:
         var used := float(previous[id])-float(weapon_shields.get(id,{}).get("remaining",0.0))
         if used>0 and (id=="big-chad" or weapons[0].get("branch",0)==2):
@@ -366,3 +373,61 @@ func _grant_weapon_shield(source: String, raw_amount: float, duration: float) ->
         if passive_timers.get(key,-1)==pulse: return
         passive_timers[key] = pulse
     super(source,raw_amount,duration)
+
+# Authored rhythm independent of survival, build and damage.
+func _spawn_logic(dt: float) -> void:
+    var due := spawn_timer<=dt
+    super(dt)
+    if not boss_spawned and due and spawn_timer>0:
+        var phase := fmod(run_time,60)
+        spawn_timer *= 1.45 if phase>=48 else (0.82 if phase>=32 else 1.0)
+
+func _spawn_enemy(kind: String, special: Dictionary={}) -> void:
+    if special.has("elite"):
+        var phase := fmod(run_time,60)
+        if phase>=48 and kind in ["hater","ping-sniper","ratio-ram"]: kind = "npc"
+        elif phase>=32 and phase<48 and wave>=2 and next_enemy_id%4==0:
+            kind = "ping-sniper" if wave>=4 else "reply-goblin"
+    super(kind,special)
+
+func _spawn_hostile_shot(enemy: Dictionary) -> void:
+    super(enemy)
+    enemy.recover_from = run_time
+    enemy.recover_until = run_time+1.0
+
+var boss_read := ""
+var boss_damage := 0.0
+var exposure := {}
+
+func _step_enemies(dt: float) -> void:
+    var slots := 2 if wave<=3 else 3
+    var boss := {}
+    for e in enemies:
+        if e.phase=="warning": slots -= 1
+        if e.kind=="boss": boss = e
+    for e in enemies:
+        if e.kind in ["hater","ping-sniper"] and e.phase=="" and e.born<=run_time and e.next_attack<=run_time:
+            if slots<=0: e.next_attack = run_time+0.18
+            else: slots -= 1
+    super(dt)
+    boss_read = ""
+    if boss.is_empty(): return
+    var end := 0.0
+    for zone in hazard_zones:
+        if zone.source!=boss: continue
+        if zone.get("tracking",false): zone.lock_at = zone.at-0.55
+        if zone.at>run_time: boss_read = "DODGE   /   "+str(zone.shape).to_upper()
+        else: boss_read = "KEEP CLEAR"
+        end = maxf(end,zone.end)
+    if end>0:
+        boss.recover_from = end
+        boss.recover_until = end+1.5
+    if run_time>=boss.get("recover_from",INF) and run_time<boss.get("recover_until",0):
+        boss.exposed_until = maxf(boss.exposed_until,boss.recover_until)
+        boss_read = "PUNISH   /   +10%"
+    if run_time<boss.stagger_until: boss_read = "STAGGER   /   +15%"
+
+func _hit_enemy(enemy: Dictionary, amount: float, primary: bool=false, weapon: bool=false) -> void:
+    var before: float = enemy.hp
+    super(enemy,amount,primary,weapon)
+    if enemy.kind=="boss": boss_damage += maxf(0,before-maxf(0,enemy.hp))
