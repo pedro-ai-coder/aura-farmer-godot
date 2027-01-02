@@ -11,6 +11,7 @@ var combo := 0
 var result := {}
 
 func _ready() -> void:
+    passive_feedback = preload("feedback.gd").new()
     super()
     if no_u_qa_label==null:
         no_u_qa_label = _make_label(Vector2.ZERO,16)
@@ -60,6 +61,8 @@ func _configure_lab() -> void:
 func _process(delta: float) -> void:
     var start := Time.get_ticks_usec()
     super(delta)
+    if mode in ["build","choice","won","lost"] and clean_cut_skin.layout_key!=skin_key:
+        _remix_text()
     if recorder.enabled: recorder.frame(self,Time.get_ticks_usec()-start)
 
 func _gain_xp(amount: float) -> void:
@@ -106,6 +109,8 @@ func _apply_card(card: Dictionary, _replace_id: String = "") -> void:
         var inventory: Array = passives if card.type=="passive" else weapons
         if card.type=="recover":
             _heal_player(max_hp*0.08)
+        elif card.type=="guard":
+            _grant_weapon_shield("reserve",max_hp*0.08,10)
         elif card.level==1:
             inventory.append({"id":id,"level":1,"rarity":"common","timer":0.0})
         else:
@@ -129,8 +134,13 @@ func _update_text() -> void:
     super()
     _remix_text()
 
+var skin_key := ""
+
 func _remix_text() -> void:
     if presentation==null: return
+    if clean_cut_skin!=null and mode in ["build","choice","won","lost"]:
+        clean_cut_skin.refresh()
+        skin_key = clean_cut_skin.layout_key
     if mode=="choice" and not selection.is_empty():
         var evo: bool = selection[0].type in ["branch","evolve"]
         presentation.title.text = "EVOLVE  /  %d" % (deck.spent+1) if evo else "REMIX  /  %d" % level
@@ -141,22 +151,60 @@ func _remix_text() -> void:
             parts.meta.text = "EVOLUTION" if evo else "REMIX"
             parts.category.text = c.type.to_upper()+"  /  R"+str(c.level)
             if c.type=="branch": parts.name.text = c.label
+            if c.type in ["recover","guard"]:
+                parts.name.text = "Recovery" if c.type=="recover" else "Shield"
+                parts.category.text = "RECOVERY"
             if c.info!="": parts.body.text = c.info
             parts.comparison.text = c.id.replace("-"," ").capitalize() if evo else "Rank %d" % c.level
             offer_buttons[i].tooltip_text = parts.name.text+" • "+parts.body.text
-    if mode in ["build","paused"]:
+        if clean_cut_skin!=null:
+            # Clean Cut copies and measures the native labels on layout.
+            clean_cut_skin.cards_layout()
+            var title := "REMIX   /   LV %d" % level
+            if evo: title = "CHOOSE A BRANCH" if selection[0].type=="branch" else "EVOLVE A WEAPON"
+            clean_cut_skin.heading.text = title
+            clean_cut_skin.fit_line(clean_cut_skin.heading,18)
+            for i in selection.size():
+                var live: Dictionary = clean_cut_skin.offer_parts[i]
+                live.meta.text = presentation.card_parts[i].category.text
+                if selection[i].type in ["recover","guard"]: live.category.text = "RECOVERY"
+    if mode=="build":
+        presentation.equipment_headings[1].text = "PASSIVES — 4 SLOTS"
         presentation.subtitle.text = "REMIX  /  3 weapons • 4 passives • %d/2 evolved" % deck.spent
         if presentation.equipment_slots.size()>=8:
             presentation.equipment_slots[7].panel.hide()
+            for i in 7:
+                var tile: Dictionary = presentation.equipment_slots[i]
+                var inventory: Array = weapons if i<3 else passives
+                var index := i if i<3 else i-3
+                if index>=inventory.size():
+                    if i>=3: tile.meta.text = "%d / 4" % (index+1)
+                    continue
+                var item: Dictionary = inventory[index]
+                var evolution := ""
+                if item.has("branch"): evolution = Deck.BRANCHES[item.id][item.branch-1]
+                tile.meta.text = "R%d" % item.level
+                var extra: Dictionary = clean_cut_skin.auxiliary.build_parts[i]
+                if item.has("branch"):
+                    extra.details.text = evolution+" • "+Deck.EFFECTS[item.id][item.branch-1]
+                elif Deck.DESCRIPTIONS.has(item.id):
+                    extra.details.text = Deck.DESCRIPTIONS[item.id]
+                    extra.status.text = "EQUIPPED"
+                elif i<3: extra.details.text = "R3 • "+Deck.THIRD[item.id]
+                tile.panel.tooltip_text = extra.details.text
     if no_u_qa_label!=null:
         no_u_qa_label.visible = mode=="playing" and (lab.size()>0 or boss_read!="")
         no_u_qa_label.text = ("LAB • CONTROLLED   " if lab.size()>0 else "")+boss_read
     if mode in ["won","lost"]:
         presentation.subtitle.text = ("REMIX" if lab.is_empty() else "LAB")+" • Session only • %d drafts • %d evolutions" % [deck.drafts,deck.spent]
 
+        clean_cut_skin.auxiliary.caption.text = ("REMIX" if lab.is_empty() else "LAB")+"  /  %d PICKS  /  %d EVO" % [deck.drafts,deck.spent]
+        clean_cut_skin.fit_line(clean_cut_skin.auxiliary.caption,14)
+
 func _finish(won: bool) -> void:
     if mode!="playing": return
     result = {"won":won,"time":run_time,"drafts":deck.drafts,"evolutions":deck.times.duplicate(),"kills":kills,"damage":run_metrics.damage}
+    result["boss_seconds"] = maxf(0,run_time-SoloClock.BOSS_AT)
     recorder.event(self,"result",result)
     recorder.stop(self,"result")
     var previous := profile.duplicate(true)
@@ -248,6 +296,8 @@ func _projectile(id: String, branch: int, r3: bool, closest: Dictionary, facing:
     var pierce := ((6 if r3 else 4) if cap else 1)+streak+int(hero.id=="sigma" and flex_time>0)
     _queue_player_shot(id,facing,power*(1+0.2*streak),reach,pierce)
     var shot: Dictionary = player_shots.back()
+    if streak and not cap and weapon_presentation!=null and weapon_presentation.sigma_feed:
+        weapon_presentation.marked.append(shot)
     if cap:
         if r3: shot.radius += 6
         if branch==1:
@@ -305,9 +355,7 @@ func _weapon_hit(enemy: Dictionary, damage: float, primary: bool, activation: Di
             if combo>=3:
                 combo = 0
                 damage += _base_power()
-    var before := aura
     super(enemy,damage,primary,activation)
-    if not primary: aura = before
 
 func _qualify_chad_activation(area: Dictionary) -> void:
     var active: Dictionary = area.activation
@@ -332,7 +380,9 @@ func _move_player(dt: float) -> void:
 func _use_flex() -> void:
     var before: int = run_metrics.flexes
     super()
-    if run_metrics.flexes>before and _passive_level("aura-viral"): passive_timers.viral_hits = 3
+    if run_metrics.flexes>before and _passive_level("aura-viral"):
+        passive_timers.viral_hits = 3
+        passive_timers.erase("viral_until")
 
 func _heal_player(amount: float, feedback_source: String="") -> void:
     if feedback_source=="": amount *= 1.0+0.08*_passive_level("built-different")
@@ -429,5 +479,8 @@ func _step_enemies(dt: float) -> void:
 
 func _hit_enemy(enemy: Dictionary, amount: float, primary: bool=false, weapon: bool=false) -> void:
     var before: float = enemy.hp
+    var before_aura := aura
     super(enemy,amount,primary,weapon)
+    # Event kills normally award Aura even without a primary activation.
+    if not primary: aura = before_aura
     if enemy.kind=="boss": boss_damage += maxf(0,before-maxf(0,enemy.hp))

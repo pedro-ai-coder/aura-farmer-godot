@@ -83,7 +83,9 @@ func draft(g) -> Array:
     draw(support,result)
     var rest := upgrades+shared+support
     while result.size()<3 and not rest.is_empty(): draw(rest,result)
+    # Even with three ranks left to earn, they can all belong to one weapon.
     if result.size()<3: result.append(card("","recover",1,"Recover 8% HP"))
+    if result.size()<3: result.append(card("reserve","guard",1,"Shield 8% of max HP for 10 seconds"))
     return result
 
 func evolution(g) -> Array:
