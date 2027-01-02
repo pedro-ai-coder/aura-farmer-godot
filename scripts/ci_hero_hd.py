@@ -12,6 +12,11 @@ import tempfile
 BASE = "255f35bd2d86d29522358423aac971558599056c"
 PARENT = "d85b304718d15a81f06a2da643bb3cf54102117c"
 NORMALIZED = "e0f653526a354cb5f0419b3c1aacbaf7d9f2bb76"
+REMIX = os.environ.get("GITHUB_HEAD_REF") == "experiment/signature-remix"
+if REMIX:
+    BASE = "201d18b3dd44df94a8b63d5d3ab2c05cc7011312"
+    PARENT = "2345b79de7a2a1edfd8df19cf6b0aaeea54683ce"
+    NORMALIZED = "eb057af75cc72beb7f4b798deb4e8c013cace7cf"
 HISTORICAL = "aabcab9a44637390c16ccc2f632073dd6dde0c0c71011a1bc0e23d371715567c"
 CONTROL = "62514987be9b01eba1cc49293a8dc3ad7ecad64896f6fb035b44059e031d4c32"
 TRACE = "res://tests/frame_pacing/state_trace.gd"
@@ -37,7 +42,7 @@ def guard(pr):
     repo = "pedro-ai-coder/aura-farmer-godot"
     head = pr["head"]["sha"]
     require(pr["head"]["repo"]["full_name"] == pr["base"]["repo"]["full_name"] == repo
-            and pr["head"]["ref"] == "cpk/hd-roster-public-test"
+            and pr["head"]["ref"] == ("experiment/signature-remix" if REMIX else "cpk/hd-roster-public-test")
             and pr["base"]["ref"] == "main" and pr["base"]["sha"] == BASE
             and os.environ["GITHUB_SHA"] == git("rev-parse", "HEAD")
             and git("show", "-s", "--format=%P", "HEAD") == f"{BASE} {head}"
@@ -45,15 +50,17 @@ def guard(pr):
             and git("show", "-s", "--format=%P", head) == PARENT
             and not git("status", "--porcelain"), "Unexpected PR, merge or checkout")
     ci = [".github/workflows/godot-ci.yml", "scripts/ci_hero_hd.py"]
+    if REMIX:
+        ci = ["scripts/ci_hero_hd.py", "tests/check_ordinary_enemy_pack.gd"]
     require(git("diff", "--no-renames", "--name-status", PARENT, head).splitlines()
-            == ["M\t" + ci[0], "A\t" + ci[1]]
+            == ["M\t" + ci[0], ("M" if REMIX else "A") + "\t" + ci[1]]
             and all(git("ls-tree", head, name).startswith("100644 blob ") for name in ci),
             "CI successor scope changed")
-    # Restore both CI paths to the reviewed runtime parent in a private index. Never touch the checkout.
+    # Keep the exact verifier in the pinned tree. Normalize only the self-referencing runner.
     with tempfile.TemporaryDirectory() as tmp:
         env = dict(os.environ, GIT_INDEX_FILE=str(Path(tmp) / "index"))
         subprocess.run(["git", "read-tree", "HEAD"], env=env, check=True)
-        subprocess.run(["git", "restore", "--staged", "--source", PARENT, "--", *ci],
+        subprocess.run(["git", "restore", "--staged", "--source", PARENT, "--", *(ci[:1] if REMIX else ci)],
                        env=env, check=True)
         tree = subprocess.check_output(["git", "write-tree"], env=env, text=True).strip()
         require(tree == NORMALIZED, "Combined source tree changed")
@@ -99,14 +106,29 @@ PROFILES = {
 }
 
 
+REMIX_CHECKS = {
+    "slice": "PASS controlled loss and retry",
+    "contracts": "Event Aura negative, six Remix starts, both maps errors 0",
+    "viral": "errors 0",
+}
+
+
 def focused(args, root, out):
-    for role, expected in PROFILES.items():
+    profiles = PROFILES.copy()
+    if REMIX:
+        profiles.update(dict.fromkeys(REMIX_CHECKS, "f8338f3ede0eebffd782fcf75e81973e6f6d06d04fb85ea388d4a171dbb37b6f"))
+    for role, expected in profiles.items():
         target = root / role
         profile = target / "data/godot/app_userdata/Aura Farmer/profile_v2.json"
         profile.parent.mkdir(parents=True)
         profile.write_bytes(b'{"runs":7}\n')
         guest = args.copy()
         guest[guest.index(str(out))] = str(target)
+        if REMIX and role == "hero_hd":
+            # This legacy test directly instantiates the default Garage. Only
+            # this guest uses the pinned Classic entry with candidate files.
+            print("HD regression using original Garage entry")
+            guest[guest.index("/project/project.godot") - 1] = str(root / "original/project.godot")
         launch(guest, role)
         require(profile.resolve() == profile and profile.is_file() and digest(profile) == expected,
                 f"Unexpected saved profile: {role}")
@@ -141,6 +163,12 @@ def inside(role, host_net):
     if role == "prepare":
         run("python3", "scripts/sync_approved_assets.py")
         run(*GODOT, "--import")
+        return
+    if role in REMIX_CHECKS:
+        require('run/main_scene="res://scenes/remix.tscn"' in Path("project.godot").read_text().splitlines(),
+                "Missing Remix entry")
+        log = run("timeout", "-k", "5", "120", *GODOT, "--script", f"res://tests/remix/{role}.gd")
+        require(REMIX_CHECKS[role] in log.splitlines(), f"Incomplete Remix check: {role}")
         return
     if role in PROFILES:
         check_presentation(role)

@@ -27,13 +27,44 @@ func _verify() -> void:
         push_error("Missing illustrated enemy manifest in ordinary export")
         quit(1)
         return
-    var scene := load(ProjectSettings.get_setting("application/run/main_scene")) as PackedScene
+    var entry: String = ProjectSettings.get_setting("application/run/main_scene")
+    var remix := OS.get_environment("VERCEL_GIT_COMMIT_REF") == "experiment/signature-remix"
+    if remix or entry == "res://scenes/remix.tscn":
+        if not remix or OS.get_environment("VERCEL_ENV") != "preview" or entry != "res://scenes/remix.tscn":
+            push_error("Remix requires the dedicated Preview branch and entry")
+            quit(1)
+            return
+    var scene := load(entry) as PackedScene
     if scene == null:
         push_error("Cannot load exported Garage")
         quit(1)
         return
     var garage = scene.instantiate()
     root.add_child(garage)
+    if remix:
+        var menu = garage
+        probe.check(menu.buttons.size() == 3 and menu.garage == null, "Missing mode picker")
+        for index in [1, 2, 0]:
+            var button: Button = menu.buttons[index]
+            var title: String = ["Classic Run", "Remix Run", "Combat Lab"][index]
+            probe.check(button.is_visible_in_tree() and button.text.get_slice("\n", 0) == title, title)
+            button.pressed.emit()
+            if index == 2:
+                probe.check(menu.lab.is_visible_in_tree() and menu.garage == null, "Lab setup bypassed")
+                menu.launch_lab()
+            garage = menu.garage
+            var run = garage.game
+            var script := "session" if index == 0 else "run"
+            probe.check(garage.active and garage.rules == index and run.mode == "menu"
+                and run.get_script() == load("res://scripts/remix/"+script+".gd"), title+" route")
+            if index != 0:
+                probe.check(run.lab.is_empty() == (index == 1) and run.recorder != null, title+" isolation")
+                probe.check(not run.enemy_art_review and run.map_select.enemy_gallery == null
+                    and run.map_select.enemy_lab_button == null, title+" enemy diagnostics")
+                menu.reset()
+                await process_frame
+            print("Checked route ", title)
+        # Continue all original Garage and asset checks on the Classic route.
     var game = garage.game
     game.set_process(false)
     probe.check(garage.active and game.mode == "menu", "Export did not start at the Garage")
